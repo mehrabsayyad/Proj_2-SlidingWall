@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شبیه‌ساز مهندسی خشک‌کن چوب ماژولار پروانه | ۳بعدی</title>
+
+  <!-- Persian Engineering Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS v4 -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- Three.js Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: 'Vazirmatn', Tahoma, system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020617;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    .hud-glass {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+    }
+    .hud-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .hud-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    .hud-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.6);
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .label-3d {
+      position: fixed;
+      pointer-events: none;
+      z-index: 15;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(245, 158, 11, 0.85); box-shadow: 0 0 18px rgba(245, 158, 11, 0.28); }
+      50% { border-color: rgba(239, 68, 68, 0.95); box-shadow: 0 0 24px rgba(239, 68, 68, 0.45); }
+    }
+    .warning-pulse {
+      animation: pulseBorder 1.5s infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Labels Overlay (Dimensions, Exploded Callouts, Truck Badges) -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- TOP INDUSTRIAL HEADER BAR -->
+  <header class="fixed top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Capacity Switch -->
+    <div class="hud-glass pointer-events-auto rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-500/30 to-amber-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-bold text-sm">
+          🦋
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-slate-100 leading-tight">
+            خشک‌کن چوب ماژولار پروانه
+          </h1>
+          <p class="text-[11px] text-slate-400">
+            سیستم دیوار ریلی پیوسته دور سازه (زنجیره چهاروجهی / تک‌ریل پارک)
+          </p>
+        </div>
+      </div>
+
+      <div class="h-7 w-px bg-slate-700/80 hidden sm:block"></div>
+
+      <!-- Capacity Toggle -->
+      <div class="flex items-center gap-1.5 bg-slate-950/70 p-1 rounded-lg border border-slate-700/70">
+        <button id="btn-cap-6" class="cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950 shadow">
+          مدل ۶ م³ (۴۶ پنل)
+        </button>
+        <button id="btn-cap-12" class="cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800">
+          مدل ۱۲ م³ (۶۴ پنل)
+        </button>
+      </div>
+    </div>
+
+    <!-- Mode Switcher & Live Telemetry -->
+    <div class="hud-glass pointer-events-auto rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
+      <button data-mode="operation" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/50 cursor-pointer transition">
+        بهره‌برداری و حرکت
+      </button>
+      <button data-mode="assembly" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent cursor-pointer transition">
+        مونتاژ گام‌به‌گام
+      </button>
+      <button data-mode="exploded" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent cursor-pointer transition">
+        نمای انفجاری اتصالات
+      </button>
+      <button data-mode="packing" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent cursor-pointer transition">
+        بسته‌بندی و حمل
+      </button>
+
+      <div class="h-6 w-px bg-slate-700/80 hidden md:block"></div>
+
+      <!-- Independent Toggles -->
+      <button id="btn-section" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700 cursor-pointer transition">
+        برش سه‌بعدی
+      </button>
+      <button id="btn-airflow" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700 cursor-pointer transition">
+        جریان هوا
+      </button>
+      <button id="btn-dims" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25 cursor-pointer transition">
+        خطوط ابعادی
+      </button>
+    </div>
+  </header>
+
+  <!-- SAFETY INTERLOCK / OVERHANG ALERT BANNER -->
+  <div id="alert-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 hud-glass warning-pulse rounded-xl px-4 py-2 flex items-center gap-2.5 text-amber-200 text-xs sm:text-sm font-bold">
+    <span class="text-lg">⚠️</span>
+    <span id="alert-text">دیوار باز است — قطع خودکار فن‌ها و باز شدن قفل آب‌بندی</span>
+  </div>
+
+  <!-- RIGHT PANEL: CONTROLS ACCORDING TO ACTIVE MODE -->
+  <aside id="right-panel" class="fixed top-20 right-3 bottom-16 w-80 max-w-[calc(100vw-1.5rem)] z-20 flex flex-col gap-2.5 pointer-events-none">
+    <!-- Camera Presets Bar -->
+    <div class="hud-glass pointer-events-auto rounded-xl p-2.5">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold text-slate-400 tracking-wide">زوایای دوربین</span>
+        <span id="fps-badge" class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/30">60 FPS</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+        <button data-cam="iso" class="cam-btn py-1.5 px-2 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/40 font-semibold cursor-pointer">ایزومتریک</button>
+        <button data-cam="front" class="cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer">روبرو</button>
+        <button data-cam="side" class="cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer">جانبی</button>
+        <button data-cam="top" class="cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer">بالا</button>
+        <button data-cam="inside" class="cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer">داخل کوره</button>
+        <button data-cam="free" class="cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer">چرخش آزاد</button>
+      </div>
+    </div>
+
+    <!-- Dynamic Mode Card -->
+    <div id="mode-card" class="hud-glass pointer-events-auto rounded-xl p-3.5 overflow-y-auto hud-scroll flex-1 space-y-3">
+      <!-- OPERATION MODE -->
+      <div id="panel-operation" class="space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+          <h2 class="text-xs font-bold text-sky-300">کنترل زنجیره دیوار ریلی پیوسته</h2>
+          <span id="wall-state-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+            بسته و آب‌بندی‌شده
+          </span>
+        </div>
+
+        <!-- Telemetry Boxes -->
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-slate-950/70 rounded-lg p-2 border border-slate-800">
+            <div class="text-[10px] text-slate-400">عرض ورودی بازشده</div>
+            <div id="opening-width-val" class="text-base font-extrabold text-amber-300 font-mono mt-0.5">0.00 m</div>
+          </div>
+          <div class="bg-slate-950/70 rounded-lg p-2 border border-slate-800">
+            <div class="text-[10px] text-slate-400">وزن زنجیره متحرک</div>
+            <div id="chain-weight-val" class="text-base font-extrabold text-sky-300 font-mono mt-0.5">~500 kg</div>
+          </div>
+        </div>
+
+        <!-- Slider 0-100% -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300 font-medium">موقعیت زنجیره (۰ تا ۱۰۰٪)</span>
+            <span id="open-pct-val" class="font-mono text-sky-300 font-bold">0%</span>
+          </div>
+          <input id="slider-wall" type="range" min="0" max="100" value="0" step="0.5" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>بسته (۰.۰۰ م)</span>
+            <span>باز کامل روی ریل پارک (۱.۸۰ م)</span>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-toggle-wall" class="py-2 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer transition">
+            باز کردن دیوار
+          </button>
+          <button id="btn-loading-demo" class="py-2 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold text-xs cursor-pointer transition">
+            نمایش بارگیری
+          </button>
+        </div>
+
+        <!-- Drive / Clamp / Safety Diagnostics -->
+        <div class="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/90 space-y-1.5 text-[11px]">
+          <div class="font-bold text-slate-300 mb-1">وضعیت مکانیزم محرک و ایمنی</div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">گیربکس برقی + دستی اضطراری:</span>
+            <span id="diag-drive" class="text-slate-200 font-medium">آماده</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">میله‌های فشاردهنده آب‌بندی (J):</span>
+            <span id="diag-clamp" class="text-emerald-400 font-medium">درگیر و چسبانده</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">قفل مکانیکی و ضد خروج ریل:</span>
+            <span id="diag-lock" class="text-emerald-400 font-medium">قفل حالت بسته</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">میکروسوئیچ قطع فن‌ها:</span>
+            <span id="diag-fan" class="text-emerald-400 font-medium">مجاز (فن فعال)</span>
+          </div>
+        </div>
+
+        <!-- Quick Legend -->
+        <div class="text-[11px] text-slate-400 leading-relaxed bg-slate-900/50 rounded-lg p-2.5 border border-slate-800">
+          <strong class="text-slate-200 block mb-1">هندسه مسیر پیوسته:</strong>
+          محور ریل <span class="text-sky-300 font-mono">0.25m</span> بیرون از ستون‌ها و شعاع قوس‌ها <span class="text-sky-300 font-mono">0.40m</span> است. قطعه ثابت <span class="text-amber-300 font-mono">FP</span> گوشه جلو-راست و <span class="text-amber-300 font-mono">0.39m</span> از وجه جلو را می‌پوشاند و در انتهای دیوار راست، زنجیره مستقیماً وارد ریل پارک <span class="text-sky-300 font-mono">1.90m</span> می‌شود.
+        </div>
+      </div>
+
+      <!-- ASSEMBLY MODE -->
+      <div id="panel-assembly" class="hidden space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+          <h2 class="text-xs font-bold text-sky-300">مونتاژ گام‌به‌گام (مراحل ۰ تا ۸)</h2>
+          <span id="asm-step-badge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">مرحله 0 / 8</span>
+        </div>
+
+        <input id="slider-asm" type="range" min="0" max="8" value="8" step="1" class="w-full" />
+
+        <div class="grid grid-cols-3 gap-1.5 text-xs">
+          <button id="btn-asm-prev" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">قبلی</button>
+          <button id="btn-asm-play" class="py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold cursor-pointer">پخش خودکار</button>
+          <button id="btn-asm-next" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">بعدی</button>
+        </div>
+
+        <!-- Stage Details -->
+        <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="asm-title" class="font-bold text-amber-300"></h3>
+            <span id="asm-color-swatch" class="w-4 h-4 rounded-full border border-white/30 shrink-0"></span>
+          </div>
+          <p id="asm-desc" class="text-[11px] text-slate-300 leading-relaxed"></p>
+          <div class="pt-1.5 border-t border-slate-800/80 space-y-1 text-[11px]">
+            <div><span class="text-slate-400">قطعات و تعداد:</span> <span id="asm-parts" class="text-sky-300 font-semibold"></span></div>
+            <div><span class="text-slate-400">ابزار لازم:</span> <span id="asm-tools" class="text-slate-200"></span></div>
+          </div>
+        </div>
+
+        <!-- Stage 8 Sub-progress for hanging WM panels one by one -->
+        <div id="asm-stage8-box" class="hidden bg-sky-950/40 rounded-lg p-2.5 border border-sky-500/30 space-y-1.5">
+          <div class="flex justify-between text-[11px]">
+            <span class="text-sky-300 font-semibold">پیشرفت آویختن پنل‌های WM از ریل پارک:</span>
+            <span id="asm-wm-count" class="font-mono text-white">46 / 46</span>
+          </div>
+          <input id="slider-asm-wm" type="range" min="0" max="100" value="100" class="w-full" />
+        </div>
+      </div>
+
+      <!-- EXPLODED CONNECTION MODE -->
+      <div id="panel-exploded" class="hidden space-y-3">
+        <div class="border-b border-slate-700/80 pb-2">
+          <h2 class="text-xs font-bold text-sky-300">نمای انفجاری اتصالات مهندسی</h2>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button id="btn-exp-struct" class="exp-tab py-2 px-2 rounded-lg bg-sky-500 text-slate-950 font-bold cursor-pointer">گره سازه</button>
+          <button id="btn-exp-rail" class="exp-tab py-2 px-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">گره ریلی</button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300">میزان انفجار قطعات</span>
+            <span id="exp-pct-val" class="font-mono text-sky-300 font-bold">55%</span>
+          </div>
+          <input id="slider-explode" type="range" min="0" max="100" value="55" class="w-full" />
+        </div>
+
+        <div id="exp-desc-box" class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 text-[11px] text-slate-300 leading-relaxed space-y-1.5"></div>
+      </div>
+
+      <!-- PACKING & TRUCK MODE -->
+      <div id="panel-packing" class="hidden space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+          <h2 class="text-xs font-bold text-sky-300">بسته‌بندی و بارگیری کامیونت ۶ متری</h2>
+          <span id="pack-total-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">۸ بسته</span>
+        </div>
+
+        <div id="overhang-status" class="rounded-lg p-2.5 border text-[11px] leading-relaxed"></div>
+
+        <!-- Packing Table -->
+        <div class="bg-slate-950/70 rounded-xl border border-slate-800 overflow-hidden">
+          <table class="w-full text-[11px] text-right">
+            <thead class="bg-slate-900 text-slate-400">
+              <tr>
+                <th class="py-1.5 px-2">بسته</th>
+                <th class="py-1.5 px-1.5 text-center">۶ م³</th>
+                <th class="py-1.5 px-1.5 text-center">۱۲ م³</th>
+                <th class="py-1.5 px-2">مرحله</th>
+              </tr>
+            </thead>
+            <tbody id="packing-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+
+        <label class="flex items-center gap-2 text-[11px] text-slate-300 bg-slate-900/60 p-2 rounded-lg border border-slate-800 cursor-pointer">
+          <input id="chk-unsplit-test" type="checkbox" class="rounded" />
+          <span>شبیه‌سازی بارگذاری تیرهای یک‌تکه (بدون اتصال سه‌تکه) برای بررسی بیرون‌زدگی از کفی ۶ متری</span>
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- LEFT COLLAPSIBLE PANEL: BOM & WEIGHT + SELECTED PART INSPECTOR -->
+  <aside class="fixed top-20 left-3 bottom-16 w-76 max-w-[calc(100vw-1.5rem)] z-20 flex flex-col gap-2.5 pointer-events-none">
+    <!-- BOM Panel -->
+    <div class="hud-glass pointer-events-auto rounded-xl overflow-hidden flex flex-col max-h-[58vh]">
+      <button id="btn-toggle-bom" class="w-full px-3.5 py-2.5 flex items-center justify-between bg-slate-900/80 hover:bg-slate-800/80 border-b border-slate-700/70 cursor-pointer transition">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-100">لیست قطعات (BOM)</span>
+          <span id="bom-cap-tag" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">۶ م³</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="bom-total-weight" class="text-[11px] font-mono font-bold text-amber-300">~2,480 kg</span>
+          <span id="bom-chevron" class="text-xs text-slate-400">▼</span>
+        </div>
+      </button>
+
+      <div id="bom-body" class="overflow-y-auto hud-scroll p-2">
+        <table class="w-full text-[11px] text-right">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-1 px-1.5">کد</th>
+              <th class="py-1 px-1.5">شرح قطعه</th>
+              <th class="py-1 px-1 text-center">۶م³</th>
+              <th class="py-1 px-1 text-center">۱۲م³</th>
+            </tr>
+          </thead>
+          <tbody id="bom-tbody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Raycasting Inspector Card -->
+    <div id="inspector-card" class="hud-glass pointer-events-auto rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5">
+        <span class="text-xs font-bold text-sky-300">مشخصات قطعه انتخاب‌شده</span>
+        <span id="insp-code" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">کلیک کنید</span>
+      </div>
+      <div id="insp-content" class="text-[11px] text-slate-300 space-y-1">
+        <p class="text-slate-400">روی هر قطعه در فضای سه‌بعدی کلیک کنید تا نام، کد، وزن فرضی، ابعاد و مرحله نصب نمایش داده شود.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM STATUS BAR -->
+  <footer class="fixed bottom-3 right-3 left-3 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <div class="hud-glass pointer-events-auto rounded-xl px-3.5 py-1.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+      <span>عرض داخلی: <strong class="text-sky-300 font-mono">2.70m</strong></span>
+      <span>طول سازه: <strong id="foot-len" class="text-sky-300 font-mono">4.05m (۳ دهانه)</strong></span>
+      <span>ارتفاع دیوار: <strong class="text-sky-300 font-mono">3.00m</strong></span>
+      <span>ریل پارک: <strong class="text-amber-300 font-mono">+1.90m</strong></span>
+      <span>فاصله ریل تا ستون: <strong class="text-sky-300 font-mono">0.25m</strong></span>
+    </div>
+    <div class="hud-glass pointer-events-auto rounded-xl px-3 py-1.5 text-[11px] text-slate-400 hidden sm:block">
+      چپ‌کلیک: چرخش | راست‌کلیک: جابجایی | اسکرول: بزرگنمایی | کلیک روی قطعه: بازرسی
+    </div>
+  </footer>
+
+  <!-- MAIN THREE.JS SIMULATION APPLICATION -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. ENGINEERING DATA & BOM DEFINITIONS (NO CODE D, NO DOORS, NO HINGES)
+    // =========================================================================
+    const BOM_DATA = [
+      { code: 'C',  name: 'ستون سازه با پوشش ضدرطوبت', q6: 9,  q12: 13, unitW: 42,  dim: '100×100×3000 mm', stage: 'مرحله ۱' },
+      { code: 'WM', name: 'پنل متحرک ریلی عایق',       q6: 46, q12: 64, unitW: 10.9,dim: '300×40×3000 mm',  stage: 'مرحله ۸' },
+      { code: 'FP', name: 'قطعه ثابت L شکل منحنی جلو', q6: 1,  q12: 1,  unitW: 28,  dim: 'قوس R400 + 390mm',stage: 'مرحله ۸' },
+      { code: 'TR', name: 'ست ریل، قوس‌ها، پارک، پایه، براکت و محرک', q6: 1, q12: 1, unitW: 185, dim: 'ریل C + قوس R400', stage: 'مرحله ۷ و ۸' },
+      { code: 'GD', name: 'ست راهنمای پایین هم‌سطح کف با جارویی', q6: 1, q12: 1, unitW: 48, dim: 'شیار پیوسته کف',  stage: 'مرحله ۷' },
+      { code: 'J',  name: 'ست آب‌بندی، گسکت و میله‌های فشاردهنده', q6: 1, q12: 1, unitW: 42, dim: 'گسکت EPDM + اهرم', stage: 'مرحله ۸' },
+      { code: 'B',  name: 'تیر دور با نشیمن سقف و براکت', q6: 8,  q12: 12, unitW: 26,  dim: '1350×120×80 mm',  stage: 'مرحله ۲' },
+      { code: 'BF', name: 'تیر قوی دهانه جلو',          q6: 1,  q12: 1,  unitW: 68,  dim: '2700×180×100 mm', stage: 'مرحله ۲' },
+      { code: 'R',  name: 'پنل سقف گرم عایق + بخاربند', q6: 3,  q12: 5,  unitW: 56,  dim: '1350×2700×100 mm',stage: 'مرحله ۵' },
+      { code: 'T',  name: 'خرپای گوه‌ای سقف سرد',      q6: 4,  q12: 6,  unitW: 24,  dim: 'شیب 0.30m عرضی',  stage: 'مرحله ۶' },
+      { code: 'S',  name: 'ورق باران شیب‌دار با آبچکان', q6: 3,  q12: 5,  unitW: 32,  dim: '1450×3350 mm',    stage: 'مرحله ۶' },
+      { code: 'X',  name: 'بال پروانه گوشه جلو',        q6: 2,  q12: 2,  unitW: 14,  dim: 'لچکی مثلثی 450mm',stage: 'مرحله ۳' }
+    ];
+
+    const PACKING_DATA = [
+      { id: 'PK-C', name: 'دسته ستون (حداکثر ۵تایی)', q6: 2, q12: 3, stage: 'مرحله ۱', color: '#38bdf8' },
+      { id: 'PK-W', name: 'پالت پنل‌های WM و FP با فوم', q6: 2, q12: 3, stage: 'مرحله ۸', color: '#f59e0b' },
+      { id: 'PK-B', name: 'بسته تیرها (B و BF)', q6: 1, q12: 1, stage: 'مرحله ۲', color: '#a855f7' },
+      { id: 'PK-R', name: 'پالت سقف (R, T, S)', q6: 1, q12: 2, stage: 'مرحله ۵ و ۶', color: '#10b981' },
+      { id: 'PK-T', name: 'صندوق ریل، قوس‌ها، راهنما، آب‌بندی و بال‌ها', q6: 1, q12: 1, stage: 'مرحله ۳ و ۷', color: '#ec4899' },
+      { id: 'PK-H', name: 'جعبه یراق‌آلات، غلتک و محرک', q6: 1, q12: 1, stage: 'مرحله ۷ و ۸', color: '#eab308' }
+    ];
+
+    const ASSEMBLY_STEPS = [
+      {
+        title: 'مرحله ۰: کف، خط‌کشی، جای انکرها و شیار راهنما',
+        desc: 'اجرای کف بتنی با شیب ۱٪ به سمت ناودان کف‌شور (جزو کیت نیست)، علامت‌گذاری محور ستون‌ها، کاشت انکر بولت‌ها، ایجاد شیار هم‌سطح راهنمای پایین (بدون مانع برجسته در ورودی) و اجرای فونداسیون پایه ریل پارک.',
+        parts: 'کف بتنی، ناودان کف‌شور، انکر بولت‌ها، خط‌کشی محورها',
+        tools: 'دوربین نقشه‌برداری/تراز لیزری، ریسمان کار، دریل چکشی، چسب کاشت میلگرد',
+        color: '#94a3b8'
+      },
+      {
+        title: 'مرحله ۱: انکرها و ستون‌ها (C) + کنترل تراز',
+        desc: 'نصب ستون‌های پیش‌ساخته ضد رطوبت روی صفحات کف، بستن مهره‌های تراز و کنترل شاقولی بودن در دو محور با فاصله دقیق گام ۱.۳۵ متر و عرض داخلی ۲.۷۰ متر.',
+        parts: 'ستون C (۹ عدد در ۶ م³ / ۱۳ عدد در ۱۲ م³)',
+        tools: 'تراز لیزری، شاقول، آچار بکس و ترک‌متر (پیچ یک‌سایز)',
+        color: '#38bdf8'
+      },
+      {
+        title: 'مرحله ۲: تیرهای B و BF',
+        desc: 'نصب تیرهای دور B در دو وجه جانبی و پشت (روی ستون میانی پشت) و نصب تیر قوی دهانه جلو BF با نشیمن پنل سقف گرم و سوراخ‌های براکت ریل.',
+        parts: 'تیر B (۸ یا ۱۲ عدد)، تیر قوی BF (۱ عدد)',
+        tools: 'جک بالابر کارگاهی، آچار ترک‌متر، پین هم‌ترازی',
+        color: '#818cf8'
+      },
+      {
+        title: 'مرحله ۳: بادبندها و بال‌های پروانه X',
+        desc: 'نصب تسمه‌های بادبند ضربدری پیش‌پانچ‌شده در صفحه ستون‌ها (پشت مسیر پنل‌ها) روی یک دهانه از هر دیوار کناری و پشت. نصب دو بال مثلثی پروانه X در گوشه‌های بالای دهانه جلو.',
+        parts: 'بادبندهای ضربدری، بال پروانه X (۲ عدد)',
+        tools: 'آچار بکس، دستکش ایمنی، کلاه ایمنی',
+        color: '#f472b6'
+      },
+      {
+        title: 'مرحله ۴: تیرچه‌ها، سقف کاذب، فن‌ها و کویل',
+        desc: 'نصب تیرچه‌های عرضی روی ستون‌ها در ارتفاع ۲.۲۰ متر، چیدمان عرشه سقف کاذب با کانال هوای جانبی ۰.۶۰m، نصب فن‌های محوری و کویل گرمایشی بالای عرشه.',
+        parts: 'تیرچه ۲.۲۰m، سقف کاذب، ۲ یا ۴ فن محوری، کویل گرمایشی',
+        tools: 'آچار رینگی، پیچ‌گوشتی شارژی، عایق حرارتی اتصالات کویل',
+        color: '#fb923c'
+      },
+      {
+        title: 'مرحله ۵: پنل‌های سقف گرم R',
+        desc: 'قرار دادن پنل‌های عایق سقف گرم (۱.۳۵ × ۲.۷۰ متر) روی نشیمن تیرهای B و BF همراه با چسباندن و درزگیری بخاربند پیوسته در لایه زیرین.',
+        parts: 'پنل سقف گرم R (۳ عدد در ۶ م³ / ۵ عدد در ۱۲ م³) + بخاربند',
+        tools: 'غلتک درزگیر بخاربند، تفنگ ماستیک، جرثقیل سبک',
+        color: '#34d399'
+      },
+      {
+        title: 'مرحله ۶: خرپاهای T و ورق‌های باران S',
+        desc: 'نصب خرپاهای گوه‌ای T برای ایجاد شیب ۰.۳۰ متری و فاصله تهویه، سپس نصب ورق‌های باران S با همپوشانی و آبچکان لبه‌ای بالای مسیر ریل.',
+        parts: 'خرپا T (۴ یا ۶ عدد)، ورق باران S (۳ یا ۵ عدد)',
+        tools: 'دریل پیچ‌بند، واشر آب‌بند EPDM، متر لیزری',
+        color: '#2dd4bf'
+      },
+      {
+        title: 'مرحله ۷: ریل TR، قوس‌ها، ریل پارک، پایه و راهنمای GD',
+        desc: 'نصب براکت‌های بیرون‌زده (۰.۲۵m)، ریل پیوسته TR، سه قوس گوشه (R=0.40m)، ریل پارک مستقیم ۱.۹۰ متری با پایه نگه‌دارنده، قطعات ضد خروج، استاپرها و ریل راهنمای پایین GD در شیار کف.',
+        parts: 'ست ریل TR، قوس‌ها، ریل پارک و پایه، ست راهنمای GD',
+        tools: 'تراز آبی/لیزری طولی، شیم تنظیم ارتفاع، ترک‌متر',
+        color: '#fbbf24'
+      },
+      {
+        title: 'مرحله ۸: آویختن پنل‌های WM، نصب FP، محرک، آب‌بندی J و آزمایش',
+        desc: 'آویختن پنل‌های WM یکی‌یکی از دهانه ریل پارک و قلاب کردن مفصل‌ها و گسکت‌ها، نصب قطعه ثابت FP، گیربکس برقی و دستی اضطراری، قاب آب‌بندی، میله‌های فشاردهنده J و تست حرکت و میکروسوئیچ فن‌ها.',
+        parts: 'WM (۴۶ یا ۶۴ عدد)، FP (۱)، محرک، ست آب‌بندی J، حفاظ و قفل',
+        tools: 'اهرم بالابر دستی، آچار تنظیم فشار، تستر میکروسوئیچ',
+        color: '#f59e0b'
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      capacity: 6,              // 6 or 12
+      mode: 'operation',        // 'operation' | 'assembly' | 'exploded' | 'packing'
+      openRatio: 0,             // 0..1 (corresponds to 0..1.80m travel)
+      targetOpenRatio: 0,
+      isAnimatingWall: false,
+      loadingDemoPhase: 0,      // 0: off, 1: opening, 2: trolley in, 3: closing
+      trolleyZ: 3.8,            // outside front
+      sectionCut: false,
+      airflowOn: false,
+      dimsOn: true,
+      asmStep: 8,
+      asmAutoPlay: false,
+      asmTimer: 0,
+      asmWmProgress: 1.0,       // 0..1 for stage 8 panel hanging
+      explodeType: 'struct',    // 'struct' | 'rail'
+      explodeFactor: 0.55,
+      unsplitTruckTest: false,
+      bomOpen: true
+    };
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER, LIGHTING & CLIPPING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#060d1b');
+    scene.fog = new THREE.FogExp2('#060d1b', 0.018);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(6.4, 4.9, 7.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.localClippingEnabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minDistance = 1.5;
+    controls.maxDistance = 32;
+    controls.target.set(0, 1.5, 0);
+
+    // Clipping planes for Section Cut (cuts away front-left quadrant x < 0.02 && z > -0.35 using clipIntersection)
+    const clipPlaneX = new THREE.Plane(new THREE.Vector3(1, 0, 0), -0.02);   // keeps x >= 0.02
+    const clipPlaneZ = new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.35);  // keeps z <= -0.35
+    const sectionPlanes = [clipPlaneX, clipPlaneZ];
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight('#cbd5e1', 0.65);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#1e293b', 0.55);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#ffffff', 1.65);
+    dirLight.position.set(9, 14, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 40;
+    const sc = 9;
+    dirLight.shadow.camera.left = -sc;
+    dirLight.shadow.camera.right = sc;
+    dirLight.shadow.camera.top = sc;
+    dirLight.shadow.camera.bottom = -sc;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.55);
+    rimLight.position.set(-10, 6, -9);
+    scene.add(rimLight);
+
+    // Engineering Grid
+    const gridHelper = new THREE.GridHelper(32, 32, '#1e3a5f', '#0f172a');
+    gridHelper.position.y = -0.004;
+    scene.add(gridHelper);
+
+    // Root Scene Groups
+    const kilnRoot = new THREE.Group();
+    const explodedRoot = new THREE.Group();
+    const packingRoot = new THREE.Group();
+    const airflowGroup = new THREE.Group();
+    const dimsGroup = new THREE.Group();
+    scene.add(kilnRoot, explodedRoot, packingRoot, airflowGroup, dimsGroup);
+
+    // =========================================================================
+    // 4. SHARED MATERIALS & PART TAGGING HELPER
+    // =========================================================================
+    const cuttableMaterials = [];
+    function makeMat(opts, cuttable = true) {
+      const m = new THREE.MeshStandardMaterial({
+        side: cuttable ? THREE.DoubleSide : THREE.FrontSide,
+        ...opts
+      });
+      if (cuttable) {
+        m.clipIntersection = true;
+        cuttableMaterials.push(m);
+      }
+      return m;
+    }
+
+    const MAT = {
+      concrete: new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9, metalness: 0.05, transparent: true, opacity: 0.88 }),
+      concreteMark: new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55 }),
+      column: makeMat({ color: '#0284c7', roughness: 0.35, metalness: 0.65 }),
+      beam: makeMat({ color: '#4f46e5', roughness: 0.4, metalness: 0.7 }),
+      beamFront: makeMat({ color: '#6366f1', roughness: 0.35, metalness: 0.75 }),
+      bracing: makeMat({ color: '#ec4899', roughness: 0.4, metalness: 0.6 }),
+      wingX: makeMat({ color: '#f43f5e', roughness: 0.35, metalness: 0.65 }),
+      joist: makeMat({ color: '#fb923c', roughness: 0.45, metalness: 0.6 }),
+      falseCeiling: makeMat({ color: '#64748b', roughness: 0.5, metalness: 0.5 }),
+      fanHousing: makeMat({ color: '#334155', roughness: 0.4, metalness: 0.7 }),
+      fanBlade: makeMat({ color: '#38bdf8', roughness: 0.3, metalness: 0.4 }),
+      coil: makeMat({ color: '#ef4444', roughness: 0.3, metalness: 0.75 }),
+      warmRoofSkin: makeMat({ color: '#cbd5e1', roughness: 0.45, metalness: 0.3 }),
+      puCore: makeMat({ color: '#fde047', roughness: 0.8, metalness: 0.05 }),
+      vaporBarrier: makeMat({ color: '#0ea5e9', roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.85 }),
+      truss: makeMat({ color: '#14b8a6', roughness: 0.4, metalness: 0.65 }),
+      rainSheet: makeMat({ color: '#334155', roughness: 0.35, metalness: 0.75 }),
+      rail: makeMat({ color: '#fbbf24', roughness: 0.28, metalness: 0.82 }),
+      railBracket: makeMat({ color: '#94a3b8', roughness: 0.4, metalness: 0.7 }),
+      wmSkin: makeMat({ color: '#e2e8f0', roughness: 0.42, metalness: 0.28 }),
+      wmAccent: makeMat({ color: '#0f172a', roughness: 0.6, metalness: 0.3 }),
+      fpPanel: makeMat({ color: '#f59e0b', roughness: 0.38, metalness: 0.4 }),
+      gasket: makeMat({ color: '#111827', roughness: 0.9, metalness: 0.05 }),
+      clampBar: makeMat({ color: '#10b981', roughness: 0.35, metalness: 0.7 }),
+      safetyGuard: makeMat({ color: '#facc15', roughness: 0.4, metalness: 0.2 }),
+      driveBox: makeMat({ color: '#dc2626', roughness: 0.4, metalness: 0.6 }),
+      wood: makeMat({ color: '#d97706', roughness: 0.85, metalness: 0.02 }),
+      stickerWood: makeMat({ color: '#78350f', roughness: 0.9, metalness: 0.0 }),
+      trolley: makeMat({ color: '#1e293b', roughness: 0.5, metalness: 0.75 }),
+      bolt: makeMat({ color: '#e2e8f0', roughness: 0.25, metalness: 0.9 })
+    };
+
+    function tagPart(obj, info) {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.partInfo = info;
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      return obj;
+    }
+
+    // =========================================================================
+    // 5. EXACT CONTINUOUS RAIL PATH MATH (ARC-LENGTH PARAMETERIZED)
+    // =========================================================================
+    function getKilnDims(cap) {
+      const bays = cap === 6 ? 3 : 5;
+      const colLines = bays + 1;           // 4 or 6
+      const pitch = 1.35;
+      const L = bays * pitch;              // 4.05m or 6.75m
+      const W = 2.70;                      // internal width between column axes
+      const H = 3.00;                      // wall height
+      const railOut = 0.25;                // rail offset outside column axis
+      const R = 0.40;                      // corner arc radius
+      const parkLen = 1.90;                // straight Park Rail continuation
+      const fpFrontLen = 0.385;            // ~0.39m covered by FP on front face
+      const wmCount = cap === 6 ? 46 : 64;
+      const wmPitch = 0.30;
+      const fanCount = cap === 6 ? 2 : 4;
+      const timberLen = cap === 6 ? 3.60 : 6.30;
+
+      const xCol = W / 2;                  // 1.35
+      const zCol = L / 2;                  // 2.025 or 3.375
+      const xRail = xCol + railOut;        // 1.60
+      const zRailFront = zCol + railOut;   // L/2 + 0.25
+      const zRailBack = -zCol - railOut;   // -L/2 - 0.25
+
+      // Arc centers (inset by R=0.40 from rail corners)
+      const xArc = xRail - R;              // 1.20
+      const zArcF = zRailFront - R;        // L/2 - 0.15
+      const zArcB = zRailBack + R;         // -L/2 + 0.15
+
+      // FP front edge X coordinate
+      const xFPStart = xArc - fpFrontLen;  // 1.20 - 0.385 = 0.815
+
+      // Build ordered segments of the continuous path starting from FP front edge (s=0)
+      // going Left -> FL arc -> Left wall -> BL arc -> Back wall -> BR arc -> Right wall -> Park Rail!
+      const segments = [
+        // 1. Front wall straight (from xFPStart to -xArc along z = zRailFront)
+        { type: 'line', x0: xFPStart, z0: zRailFront, x1: -xArc, z1: zRailFront, len: xFPStart - (-xArc) },
+        // 2. Front-Left arc: center (-xArc, zArcF), angle from +PI/2 (front) to +PI (left)
+        { type: 'arc', cx: -xArc, cz: zArcF, r: R, a0: Math.PI / 2, a1: Math.PI, len: (Math.PI / 2) * R },
+        // 3. Left wall straight (from zArcF to zArcB along x = -xRail)
+        { type: 'line', x0: -xRail, z0: zArcF, x1: -xRail, z1: zArcB, len: zArcF - zArcB },
+        // 4. Back-Left arc: center (-xArc, zArcB), angle from +PI (left) to +1.5*PI (back)
+        { type: 'arc', cx: -xArc, cz: zArcB, r: R, a0: Math.PI, a1: 1.5 * Math.PI, len: (Math.PI / 2) * R },
+        // 5. Back wall straight (from -xArc to +xArc along z = zRailBack)
+        { type: 'line', x0: -xArc, z0: zRailBack, x1: xArc, z1: zRailBack, len: 2 * xArc },
+        // 6. Back-Right arc: center (+xArc, zArcB), angle from -PI/2 (back) to 0 (right)
+        { type: 'arc', cx: xArc, cz: zArcB, r: R, a0: -Math.PI / 2, a1: 0, len: (Math.PI / 2) * R },
+        // 7. Right wall straight (from zArcB to zArcF along x = +xRail)
+        { type: 'line', x0: xRail, z0: zArcB, x1: xRail, z1: zArcF, len: zArcF - zArcB },
+        // 8. Straight Park Rail continuation along x = +xRail from zArcF forward by 1.90m!
+        { type: 'line', x0: xRail, z0: zArcF, x1: xRail, z1: zArcF + parkLen, len: parkLen }
+      ];
+
+      let accum = 0;
+      for (const seg of segments) {
+        seg.s0 = accum;
+        accum += seg.len;
+        seg.s1 = accum;
+      }
+      const closedChainLen = segments[6].s1; // exactly 13.80m (6m3) or 19.20m (12m3)
+      const totalPathLen = accum;            // + 1.90m Park Rail
+
+      return {
+        cap, bays, colLines, pitch, L, W, H, railOut, R, parkLen, fpFrontLen,
+        wmCount, wmPitch, fanCount, timberLen,
+        xCol, zCol, xRail, zRailFront, zRailBack, xArc, zArcF, zArcB, xFPStart,
+        segments, closedChainLen, totalPathLen
+      };
+    }
+
+    function samplePath(dims, s) {
+      const clamped = Math.max(0, Math.min(dims.totalPathLen, s));
+      for (const seg of dims.segments) {
+        if (clamped <= seg.s1 + 1e-6) {
+          const u = Math.max(0, Math.min(1, (clamped - seg.s0) / seg.len));
+          if (seg.type === 'line') {
+            return {
+              x: seg.x0 + (seg.x1 - seg.x0) * u,
+              z: seg.z0 + (seg.z1 - seg.z0) * u
+            };
+          } else {
+            const ang = seg.a0 + (seg.a1 - seg.a0) * u;
+            return {
+              x: seg.cx + seg.r * Math.cos(ang),
+              z: seg.cz + seg.r * Math.sin(ang)
+            };
+          }
+        }
+      }
+      const last = dims.segments[dims.segments.length - 1];
+      return { x: last.x1, z: last.z1 };
+    }
+
+    // =========================================================================
+    // 6. SCENE BUILDERS (KILN, EXPLODED, TRUCK PACKING, AIRFLOW, DIMENSIONS)
+    // =========================================================================
+    let currentDims = getKilnDims(6);
+    let stageGroups = {};        // { 0: Group, ..., 8: Group }
+    let wmPanelNodes = [];       // array of { group, index }
+    let clampBars = [];          // array of clamping bar meshes
+    let fanRotors = [];          // array of fan blade groups
+    let trolleyGroup = null;
+    let dimAnchorPoints = [];    // 3D points for projected dimension labels
+    let explodedLabels = [];
+    let truckLabels = [];
+
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        child.traverse((obj) => {
+          if (obj.geometry && !obj.userData.sharedGeo) {
+            obj.geometry.dispose();
+          }
+        });
+      }
+    }
+
+    // Shared geometries for WM panel (high-FPS even with 64 panels)
+    const wmBodyGeo = new THREE.BoxGeometry(0.288, 2.97, 0.04);
+    const wmCoreGeo = new THREE.BoxGeometry(0.280, 2.95, 0.026);
+    const wmGasketGeo = new THREE.BoxGeometry(0.012, 2.97, 0.036);
+    const wmHookGeo = new THREE.BoxGeometry(0.02, 2.95, 0.018);
+    const wmCarriageGeo = new THREE.BoxGeometry(0.09, 0.055, 0.055);
+    const wmWheelGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.014, 12);
+    wmWheelGeo.rotateZ(Math.PI / 2);
+
+    function createWMPanelMesh(index, dims) {
+      const g = new THREE.Group();
+      // Main insulated skin
+      const body = new THREE.Mesh(wmBodyGeo, MAT.wmSkin);
+      body.position.y = 1.505;
+      // Inner PU foam core (visible in section cut!)
+      const core = new THREE.Mesh(wmCoreGeo, MAT.puCore);
+      core.position.y = 1.505;
+      // Interlocking edge gasket
+      const gasket = new THREE.Mesh(wmGasketGeo, MAT.gasket);
+      gasket.position.set(0.149, 1.505, 0);
+      // Hook hinge profile
+      const hook = new THREE.Mesh(wmHookGeo, MAT.wmAccent);
+      hook.position.set(-0.145, 1.505, 0);
+      // Top roller carriage & 2 rollers
+      const car = new THREE.Mesh(wmCarriageGeo, MAT.railBracket);
+      car.position.set(0, 3.03, 0);
+      const w1 = new THREE.Mesh(wmWheelGeo, MAT.bolt);
+      w1.position.set(-0.028, 3.065, 0);
+      const w2 = new THREE.Mesh(wmWheelGeo, MAT.bolt);
+      w2.position.set(0.028, 3.065, 0);
+
+      g.add(body, core, gasket, hook, car, w1, w2);
+      tagPart(g, {
+        code: 'WM',
+        name: `پنل متحرک ریلی عایق #${index + 1}`,
+        weight: '10.9 kg (زنجیره کل ~' + (dims.cap === 6 ? '500' : '700') + ' kg)',
+        dim: '0.30 × 3.00 m | ضخامت 40 mm',
+        stage: 'مرحله ۸ — آویختن از ریل پارک و اتصال قلاب‌شونده'
+      });
+      return g;
+    }
+
+    function buildKiln(cap) {
+      disposeGroup(kilnRoot);
+      disposeGroup(airflowGroup);
+      disposeGroup(dimsGroup);
+
+      const dims = getKilnDims(cap);
+      currentDims = dims;
+      stageGroups = {};
+      for (let i = 0; i <= 8; i++) {
+        stageGroups[i] = new THREE.Group();
+        kilnRoot.add(stageGroups[i]);
+      }
+      wmPanelNodes = [];
+      clampBars = [];
+      fanRotors = [];
+      dimAnchorPoints = [];
+
+      // -----------------------------------------------------------------------
+      // STAGE 0: Foundation, Concrete Floor (1% slope), Drain, Markings, Anchors
+      // -----------------------------------------------------------------------
+      const s0 = stageGroups[0];
+      const slabW = dims.W + 2.2;
+      const slabL = dims.L + 4.4;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, 0.14, slabL), MAT.concrete);
+      slab.position.set(0, -0.07, 0.75);
+      tagPart(slab, {
+        code: 'فونداسیون (خارج از کیت)',
+        name: 'کف بتنی صنعتی با شیب ۱٪ به ناودان کف‌شور',
+        weight: 'غیر کیت',
+        dim: `${slabW.toFixed(2)} × ${slabL.toFixed(2)} m`,
+        stage: 'مرحله ۰ — آماده‌سازی بستر'
+      });
+      s0.add(slab);
+
+      // Floor drain channel (ناودان کف‌شور)
+      const drain = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, dims.L - 0.3), new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.7 }));
+      drain.position.set(0, 0.002, 0);
+      tagPart(drain, { code: 'کف‌شور', name: 'ناودان کف‌شور (شیب ۱٪ کف)', weight: 'غیر کیت', dim: `عرض 140mm × طول ${(dims.L-0.3).toFixed(2)}m`, stage: 'مرحله ۰' });
+      s0.add(drain);
+
+      // Column line chalk markings & anchor bolts
+      const colPositions = [];
+      for (let i = 0; i < dims.colLines; i++) {
+        const z = -dims.zCol + i * dims.pitch;
+        colPositions.push([-dims.xCol, z], [dims.xCol, z]);
+      }
+      // Middle Back column
+      colPositions.push([0, -dims.zCol]);
+
+      for (const [cx, cz] of colPositions) {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.22), MAT.concreteMark);
+        pad.position.set(cx, 0.006, cz);
+        s0.add(pad);
+        for (const [dx, dz] of [[-0.07,-0.07],[0.07,-0.07],[-0.07,0.07],[0.07,0.07]]) {
+          const anc = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.06, 8), MAT.bolt);
+          anc.position.set(cx + dx, 0.03, cz + dz);
+          s0.add(anc);
+        }
+      }
+
+      // Park Rail Footing Pad (جای پایه ریل پارک)
+      const parkFoot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.32), MAT.concreteMark);
+      parkFoot.position.set(dims.xRail, 0.01, dims.zArcF + dims.parkLen - 0.1);
+      s0.add(parkFoot);
+
+      // -----------------------------------------------------------------------
+      // STAGE 1: Columns (C) with pre-punched holes & moisture coating
+      // -----------------------------------------------------------------------
+      const s1 = stageGroups[1];
+      const colGeo = new THREE.BoxGeometry(0.10, dims.H, 0.10);
+      const basePlateGeo = new THREE.BoxGeometry(0.18, 0.016, 0.18);
+      for (let idx = 0; idx < colPositions.length; idx++) {
+        const [cx, cz] = colPositions[idx];
+        const cg = new THREE.Group();
+        cg.position.set(cx, 0, cz);
+        const colMesh = new THREE.Mesh(colGeo, MAT.column);
+        colMesh.position.y = dims.H / 2;
+        const bp = new THREE.Mesh(basePlateGeo, MAT.railBracket);
+        bp.position.y = 0.008;
+        // Pre-punched bolt holes markers
+        for (const hy of [0.35, 1.5, 2.2, 2.88]) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.106, 8), MAT.wmAccent);
+          hole.rotation.z = Math.PI / 2;
+          hole.position.y = hy;
+          cg.add(hole);
+        }
+        cg.add(colMesh, bp);
+        tagPart(cg, {
+          code: 'C',
+          name: `ستون سازه #${idx + 1} (پوشش ضدرطوبت)`,
+          weight: '42 kg',
+          dim: '100 × 100 × 3000 mm',
+          stage: 'مرحله ۱ — نصب ستون‌ها و کنترل تراز'
+        });
+        s1.add(cg);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 2: Perimeter Beams (B) & Strong Front Beam (BF)
+      // -----------------------------------------------------------------------
+      const s2 = stageGroups[2];
+      // Side beams (Left & Right, each bay = 1.35m)
+      for (const sideX of [-dims.xCol, dims.xCol]) {
+        for (let b = 0; b < dims.bays; b++) {
+          const zMid = -dims.zCol + (b + 0.5) * dims.pitch;
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, dims.pitch - 0.02), MAT.beam);
+          beam.position.set(sideX, dims.H + 0.06, zMid);
+          // Warm roof seat flange
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, dims.pitch - 0.02), MAT.railBracket);
+          seat.position.set(sideX - Math.sign(sideX) * 0.06, dims.H + 0.03, zMid);
+          const bg = new THREE.Group();
+          bg.add(beam, seat);
+          tagPart(bg, {
+            code: 'B',
+            name: 'تیر دور طولی با نشیمن سقف',
+            weight: '26 kg',
+            dim: '1350 × 120 × 80 mm',
+            stage: 'مرحله ۲ — نصب تیرهای B و BF'
+          });
+          s2.add(bg);
+        }
+      }
+      // Back beams (2 half-bays meeting at middle back column x=0)
+      for (const xMid of [-dims.xCol / 2, dims.xCol / 2]) {
+        const backBeam = new THREE.Mesh(new THREE.BoxGeometry(dims.xCol - 0.02, 0.12, 0.10), MAT.beam);
+        backBeam.position.set(xMid, dims.H + 0.06, -dims.zCol);
+        tagPart(backBeam, {
+          code: 'B',
+          name: 'تیر دور پشت (متصل به ستون میانی پشت)',
+          weight: '26 kg',
+          dim: '1350 × 120 × 80 mm',
+          stage: 'مرحله ۲ — نصب تیرهای B و BF'
+        });
+        s2.add(backBeam);
+      }
+      // Front strong beam BF (spans full 2.70m without middle column)
+      const bf = new THREE.Mesh(new THREE.BoxGeometry(dims.W + 0.10, 0.18, 0.12), MAT.beamFront);
+      bf.position.set(0, dims.H + 0.09, dims.zCol);
+      tagPart(bf, {
+        code: 'BF',
+        name: 'تیر قوی دهانه جلو (بدون ستون میانی)',
+        weight: '68 kg',
+        dim: '2700 × 180 × 100 mm',
+        stage: 'مرحله ۲ — نصب تیر قوی جلو'
+      });
+      s2.add(bf);
+
+      // -----------------------------------------------------------------------
+      // STAGE 3: Cross Bracing & Butterfly Wings (X) — NO bracing on Front!
+      // -----------------------------------------------------------------------
+      const s3 = stageGroups[3];
+      function addCrossBrace(p1, p2, label) {
+        const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z;
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.012, len, 0.05), MAT.bracing);
+        strap.position.set((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, (p1.z + p2.z) / 2);
+        const dir = new THREE.Vector3(dx, dy, dz).normalize();
+        strap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        tagPart(strap, {
+          code: 'بادبند',
+          name: label,
+          weight: '9 kg',
+          dim: `تسمه پیش‌پانچ 50×6 mm (طول ${len.toFixed(2)}m)`,
+          stage: 'مرحله ۳ — نصب بادبندها و بال‌های X'
+        });
+        s3.add(strap);
+      }
+      // Middle bay on Left & Right walls + one half-bay on Back wall
+      const midBayIdx = Math.floor(dims.bays / 2);
+      const bz0 = -dims.zCol + midBayIdx * dims.pitch;
+      const bz1 = bz0 + dims.pitch;
+      for (const sx of [-dims.xCol, dims.xCol]) {
+        addCrossBrace({ x: sx, y: 0.15, z: bz0 }, { x: sx, y: dims.H - 0.1, z: bz1 }, 'تسمه بادبند ضربدری دیوار کناری');
+        addCrossBrace({ x: sx, y: 0.15, z: bz1 }, { x: sx, y: dims.H - 0.1, z: bz0 }, 'تسمه بادبند ضربدری دیوار کناری');
+      }
+      // Back wall bracing
+      addCrossBrace({ x: -dims.xCol, y: 0.15, z: -dims.zCol }, { x: 0, y: dims.H - 0.1, z: -dims.zCol }, 'بادبند ضربدری دیوار پشت');
+      addCrossBrace({ x: 0, y: 0.15, z: -dims.zCol }, { x: -dims.xCol, y: dims.H - 0.1, z: -dims.zCol }, 'بادبند ضربدری دیوار پشت');
+
+      // Butterfly Wings (X) at Front-Left and Front-Right upper corners (in frame plane, behind rail path!)
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.lineTo(0.45, 0);
+      wingShape.lineTo(0, -0.45);
+      wingShape.closePath();
+      const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.025, bevelEnabled: false });
+
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(wingGeo, MAT.wingX);
+        wing.position.set(side * (dims.xCol - 0.05), dims.H, dims.zCol - 0.012);
+        if (side === 1) wing.scale.x = -1;
+        tagPart(wing, {
+          code: 'X',
+          name: 'بال پروانه (براکت مثلثی گوشه بالای دهانه جلو)',
+          weight: '14 kg',
+          dim: '450 × 450 × 25 mm',
+          stage: 'مرحله ۳ — نصب بال‌های پروانه X'
+        });
+        s3.add(wing);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 4: Cross Joists (2.20m), False Ceiling, Axial Fans & Heating Coil
+      // -----------------------------------------------------------------------
+      const s4 = stageGroups[4];
+      for (let i = 0; i < dims.colLines; i++) {
+        const z = -dims.zCol + i * dims.pitch;
+        const joist = new THREE.Mesh(new THREE.BoxGeometry(dims.W - 0.06, 0.07, 0.06), MAT.joist);
+        joist.position.set(0, 2.20, z);
+        tagPart(joist, {
+          code: 'تیرچه',
+          name: 'تیرچه عرضی عرشه فن (ارتفاع 2.20m)',
+          weight: '16 kg',
+          dim: '2700 × 70 × 60 mm',
+          stage: 'مرحله ۴ — نصب تیرچه‌ها و سقف کاذب'
+        });
+        s4.add(joist);
+      }
+
+      // False ceiling deck (leaves 0.55m side plenum slots at Left & Right for 0.60m air channels)
+      const deckW = 1.62;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.03, dims.L - 0.25), MAT.falseCeiling);
+      deck.position.set(0, 2.25, 0);
+      tagPart(deck, {
+        code: 'سقف کاذب',
+        name: 'عرشه فن و سقف کاذب جداکننده جریان هوا',
+        weight: cap === 6 ? '65 kg' : '110 kg',
+        dim: `${deckW} × ${(dims.L - 0.25).toFixed(2)} m`,
+        stage: 'مرحله ۴ — نصب سقف کاذب و تجهیزات'
+      });
+      s4.add(deck);
+
+      // Axial Fans (2 for 6m3, 4 for 12m3) mounted in vertical baffle wall above false ceiling
+      const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.68, dims.L - 0.30), MAT.falseCeiling);
+      baffle.position.set(-0.35, 2.61, 0);
+      s4.add(baffle);
+
+      for (let f = 0; f < dims.fanCount; f++) {
+        const fz = -dims.L / 2 + (f + 0.5) * (dims.L / dims.fanCount);
+        const fanGroup = new THREE.Group();
+        fanGroup.position.set(-0.35, 2.60, fz);
+
+        const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 20, 1, true), MAT.fanHousing);
+        shroud.rotation.z = Math.PI / 2;
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 12), MAT.fanHousing);
+        hub.rotation.z = Math.PI / 2;
+
+        const rotor = new THREE.Group();
+        for (let b = 0; b < 5; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.16, 0.045), MAT.fanBlade);
+          const ang = (b / 5) * Math.PI * 2;
+          blade.position.set(0, Math.cos(ang) * 0.12, Math.sin(ang) * 0.12);
+          blade.rotation.x = ang;
+          blade.rotation.y = 0.45;
+          rotor.add(blade);
+        }
+        fanRotors.push(rotor);
+        fanGroup.add(shroud, hub, rotor);
+        tagPart(fanGroup, {
+          code: 'فن محوری',
+          name: `فن محوری دور بالا #${f + 1} (مجهز به قطع‌کن ایمنی دیوار)`,
+          weight: '28 kg',
+          dim: 'قطر 480 mm | فوقانی سقف کاذب',
+          stage: 'مرحله ۴ — نصب فن‌ها و کویل'
+        });
+        s4.add(fanGroup);
+      }
+
+      // Heating Coil Bank above false ceiling (on +X side of fans)
+      const coilGroup = new THREE.Group();
+      coilGroup.position.set(0.32, 2.60, 0);
+      const coilFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, dims.L - 0.55), MAT.railBracket);
+      coilFrame.material = new THREE.MeshStandardMaterial({ color: '#64748b', wireframe: true });
+      coilGroup.add(coilFrame);
+      for (let t = 0; t < 5; t++) {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, dims.L - 0.6, 10), MAT.coil);
+        tube.rotation.x = Math.PI / 2;
+        tube.position.y = -0.18 + t * 0.09;
+        coilGroup.add(tube);
+      }
+      tagPart(coilGroup, {
+        code: 'کویل',
+        name: 'کویل گرمایشی فین‌دار بالای سقف کاذب',
+        weight: cap === 6 ? '55 kg' : '90 kg',
+        dim: `طول ${(dims.L - 0.6).toFixed(2)}m | ۵ ردیف لوله`,
+        stage: 'مرحله ۴ — نصب کویل گرمایشی'
+      });
+      s4.add(coilGroup);
+
+      // -----------------------------------------------------------------------
+      // STAGE 5: Warm Roof Panels (R) + Continuous Vapor Barrier
+      // -----------------------------------------------------------------------
+      const s5 = stageGroups[5];
+      for (let b = 0; b < dims.bays; b++) {
+        const zMid = -dims.zCol + (b + 0.5) * dims.pitch;
+        const rGroup = new THREE.Group();
+        rGroup.position.set(0, dims.H + 0.14, zMid);
+
+        const skin = new THREE.Mesh(new THREE.BoxGeometry(dims.W + 0.04, 0.10, dims.pitch - 0.01), MAT.warmRoofSkin);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(dims.W, 0.08, dims.pitch - 0.03), MAT.puCore);
+        const vapor = new THREE.Mesh(new THREE.BoxGeometry(dims.W + 0.06, 0.008, dims.pitch), MAT.vaporBarrier);
+        vapor.position.y = -0.056;
+
+        rGroup.add(skin, core, vapor);
+        tagPart(rGroup, {
+          code: 'R',
+          name: `پنل سقف گرم #${b + 1} با بخاربند پیوسته زیرین`,
+          weight: '56 kg',
+          dim: '1350 × 2700 × 100 mm',
+          stage: 'مرحله ۵ — نصب پنل‌های سقف گرم R'
+        });
+        s5.add(rGroup);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 6: Cold Roof Wedge Trusses (T) & Sloped Rain Sheets (S)
+      // Slope = 0.30m to one side (Left higher +0.30m -> Right lower)
+      // -----------------------------------------------------------------------
+      const s6 = stageGroups[6];
+      const yLow = dims.H + 0.30;
+      const yHigh = yLow + 0.30; // 0.30m slope across width!
+      const slopeAng = Math.atan2(0.30, dims.W);
+      const sheetSpan = Math.sqrt(dims.W * dims.W + 0.30 * 0.30) + 0.72; // overhang + drip edge over rails!
+
+      for (let i = 0; i < dims.colLines; i++) {
+        const z = -dims.zCol + i * dims.pitch;
+        const tShape = new THREE.Shape();
+        tShape.moveTo(-dims.xCol - 0.05, yLow - 0.08);
+        tShape.lineTo(dims.xCol + 0.05, yLow - 0.08);
+        tShape.lineTo(dims.xCol + 0.05, yLow);
+        tShape.lineTo(-dims.xCol - 0.05, yHigh);
+        tShape.closePath();
+        const tGeo = new THREE.ExtrudeGeometry(tShape, { depth: 0.05, bevelEnabled: false });
+        const truss = new THREE.Mesh(tGeo, MAT.truss);
+        truss.position.z = z - 0.025;
+        tagPart(truss, {
+          code: 'T',
+          name: `خرپای گوه‌ای سقف سرد #${i + 1}`,
+          weight: '24 kg',
+          dim: 'شیب یک‌طرفه 0.30m + فاصله تهویه',
+          stage: 'مرحله ۶ — نصب خرپاهای T'
+        });
+        s6.add(truss);
+      }
+
+      for (let b = 0; b < dims.bays; b++) {
+        const zMid = -dims.zCol + (b + 0.5) * dims.pitch;
+        const sGroup = new THREE.Group();
+        const yMid = (yLow + yHigh) / 2 + 0.02;
+        sGroup.position.set(0, yMid, zMid);
+        sGroup.rotation.z = -slopeAng;
+
+        // Overlapping corrugated-feel rain sheet
+        const sheet = new THREE.Mesh(new THREE.BoxGeometry(sheetSpan, 0.022, dims.pitch + 0.08), MAT.rainSheet);
+        sheet.position.y = (b % 2) * 0.008; // slight overlap step
+        // Drip edges (آبچکان روی ریل) on both sides
+        const dripL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, dims.pitch + 0.08), MAT.rainSheet);
+        dripL.position.set(-sheetSpan / 2, -0.025, 0);
+        const dripR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, dims.pitch + 0.08), MAT.rainSheet);
+        dripR.position.set(sheetSpan / 2, -0.025, 0);
+
+        sGroup.add(sheet, dripL, dripR);
+        tagPart(sGroup, {
+          code: 'S',
+          name: `ورق باران شیب‌دار #${b + 1} با همپوشانی و آبچکان روی ریل`,
+          weight: '32 kg',
+          dim: `1450 × ${sheetSpan.toFixed(2)} m | شیب 0.30m`,
+          stage: 'مرحله ۶ — نصب ورق‌های باران S'
+        });
+        s6.add(sGroup);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 7: Rail (TR), Corner Arcs, Park Rail + Post, Brackets, Bottom Guide (GD)
+      // -----------------------------------------------------------------------
+      const s7 = stageGroups[7];
+      const railGroup = new THREE.Group();
+      const railY = dims.H + 0.085;
+
+      // Build continuous extruded/segmented rail along dims.segments
+      for (const seg of dims.segments) {
+        if (seg.type === 'line') {
+          const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.065, seg.len), MAT.rail);
+          mesh.position.set((seg.x0 + seg.x1) / 2, railY, (seg.z0 + seg.z1) / 2);
+          mesh.rotation.y = Math.atan2(dx, dz);
+          railGroup.add(mesh);
+        } else {
+          const steps = 14;
+          for (let k = 0; k < steps; k++) {
+            const aA = seg.a0 + (seg.a1 - seg.a0) * (k / steps);
+            const aB = seg.a0 + (seg.a1 - seg.a0) * ((k + 1) / steps);
+            const pA = { x: seg.cx + seg.r * Math.cos(aA), z: seg.cz + seg.r * Math.sin(aA) };
+            const pB = { x: seg.cx + seg.r * Math.cos(aB), z: seg.cz + seg.r * Math.sin(aB) };
+            const dx = pB.x - pA.x, dz = pB.z - pA.z;
+            const segLen = Math.sqrt(dx * dx + dz * dz) + 0.004;
+            const arcPiece = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.065, segLen), MAT.rail);
+            arcPiece.position.set((pA.x + pB.x) / 2, railY, (pA.z + pB.z) / 2);
+            arcPiece.rotation.y = Math.atan2(dx, dz);
+            railGroup.add(arcPiece);
+          }
+        }
+      }
+
+      // Cantilevered Rail Brackets (0.25m outward from beams/columns)
+      for (let i = 0; i < dims.colLines; i++) {
+        const z = -dims.zCol + i * dims.pitch;
+        for (const side of [-1, 1]) {
+          const br = new THREE.Mesh(new THREE.BoxGeometry(dims.railOut + 0.05, 0.04, 0.05), MAT.railBracket);
+          br.position.set(side * (dims.xCol + dims.railOut / 2), railY + 0.045, z);
+          railGroup.add(br);
+        }
+      }
+      // Front & Back brackets
+      for (const bx of [-1.0, -0.3, 0.4]) {
+        const brF = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, dims.railOut + 0.05), MAT.railBracket);
+        brF.position.set(bx, railY + 0.045, dims.zCol + dims.railOut / 2);
+        railGroup.add(brF);
+      }
+      for (const bx of [-1.0, 0, 1.0]) {
+        const brB = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, dims.railOut + 0.05), MAT.railBracket);
+        brB.position.set(bx, railY + 0.045, -dims.zCol - dims.railOut / 2);
+        railGroup.add(brB);
+      }
+
+      // Park Rail Support Post (پایه نگه‌دارنده ریل پارک)
+      const postZ = dims.zArcF + dims.parkLen - 0.10;
+      const parkPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, railY + 0.04, 0.09), MAT.column);
+      parkPost.position.set(dims.xRail, (railY + 0.04) / 2, postZ);
+      const parkPostFoot = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.02, 0.20), MAT.railBracket);
+      parkPostFoot.position.set(dims.xRail, 0.01, postZ);
+      // Park rail bracing strut
+      const parkStrut = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.70), MAT.railBracket);
+      parkStrut.position.set(dims.xRail, railY - 0.22, postZ - 0.25);
+      parkStrut.rotation.x = 0.65;
+      railGroup.add(parkPost, parkPostFoot, parkStrut);
+
+      // End Stoppers (استاپر دو سر مسیر) & Safety Guards
+      const stopFront = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.04), MAT.safetyGuard);
+      stopFront.position.set(dims.xFPStart + 0.02, railY, dims.zRailFront);
+      const stopPark = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.04), MAT.safetyGuard);
+      stopPark.position.set(dims.xRail, railY, dims.zArcF + dims.parkLen);
+      railGroup.add(stopFront, stopPark);
+
+      tagPart(railGroup, {
+        code: 'TR',
+        name: 'ست ریل پیوسته، قوس‌های R400، ریل پارک 1.9m، پایه و استاپرها',
+        weight: '185 kg',
+        dim: `طول کل ریل ${(dims.totalPathLen).toFixed(2)} m | ریل پارک 1.90m`,
+        stage: 'مرحله ۷ — نصب ریل TR و کنترل تراز'
+      });
+      s7.add(railGroup);
+
+      // Flush Bottom Guide (GD) with perimeter brush gasket — NO raised trip hazard at entrance!
+      const gdGroup = new THREE.Group();
+      for (const seg of dims.segments) {
+        if (seg.type === 'line') {
+          const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+          const gd = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.016, seg.len), MAT.gasket);
+          gd.position.set((seg.x0 + seg.x1) / 2, 0.008, (seg.z0 + seg.z1) / 2);
+          gd.rotation.y = Math.atan2(dx, dz);
+          gdGroup.add(gd);
+        } else {
+          const steps = 10;
+          for (let k = 0; k < steps; k++) {
+            const aA = seg.a0 + (seg.a1 - seg.a0) * (k / steps);
+            const aB = seg.a0 + (seg.a1 - seg.a0) * ((k + 1) / steps);
+            const pA = { x: seg.cx + seg.r * Math.cos(aA), z: seg.cz + seg.r * Math.sin(aA) };
+            const pB = { x: seg.cx + seg.r * Math.cos(aB), z: seg.cz + seg.r * Math.sin(aB) };
+            const dx = pB.x - pA.x, dz = pB.z - pA.z;
+            const gd = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.016, Math.sqrt(dx * dx + dz * dz) + 0.005), MAT.gasket);
+            gd.position.set((pA.x + pB.x) / 2, 0.008, (pA.z + pB.z) / 2);
+            gd.rotation.y = Math.atan2(dx, dz);
+            gdGroup.add(gd);
+          }
+        }
+      }
+      tagPart(gdGroup, {
+        code: 'GD',
+        name: 'ست راهنمای پایین هم‌سطح کف با گسکت جارویی پیوسته',
+        weight: '48 kg',
+        dim: 'هم‌سطح کف (بدون مانع در ورودی)',
+        stage: 'مرحله ۷ — نصب راهنمای پایین GD'
+      });
+      s7.add(gdGroup);
+
+      // -----------------------------------------------------------------------
+      // STAGE 8: WM Panels, FP Curved L-Panel, Drive Mechanism, Sealing & Clamps (J)
+      // -----------------------------------------------------------------------
+      const s8 = stageGroups[8];
+      for (let i = 0; i < dims.wmCount; i++) {
+        const wm = createWMPanelMesh(i, dims);
+        s8.add(wm);
+        wmPanelNodes.push({ group: wm, index: i });
+      }
+
+      // Fixed Panel (FP): L-shaped curved panel covering Front-Right corner + ~0.39m of front face
+      // Positioned cleanly so trailing WM panels glide past its outer lip onto Park Rail with gasket contact
+      const fpGroup = new THREE.Group();
+      const fpSteps = 12;
+      const rFP = 0.34; // slightly inside xRail=1.60 so moving panels along x=1.60 clear cleanly!
+      for (let k = 0; k < fpSteps; k++) {
+        const aA = (Math.PI / 2) * (k / fpSteps);
+        const aB = (Math.PI / 2) * ((k + 1) / fpSteps);
+        const pA = { x: dims.xArc + rFP * Math.cos(aA), z: dims.zArcF + rFP * Math.sin(aA) };
+        const pB = { x: dims.xArc + rFP * Math.cos(aB), z: dims.zArcF + rFP * Math.sin(aB) };
+        const dx = pB.x - pA.x, dz = pB.z - pA.z;
+        const fpSeg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.98, Math.sqrt(dx * dx + dz * dz) + 0.006), MAT.fpPanel);
+        fpSeg.position.set((pA.x + pB.x) / 2, 1.50, (pA.z + pB.z) / 2);
+        fpSeg.rotation.y = Math.atan2(dx, dz);
+        fpGroup.add(fpSeg);
+      }
+      // Front straight wing of FP (~0.39m up to xFPStart)
+      const fpFront = new THREE.Mesh(new THREE.BoxGeometry(dims.fpFrontLen, 2.98, 0.042), MAT.fpPanel);
+      fpFront.position.set(dims.xFPStart + dims.fpFrontLen / 2, 1.50, dims.zRailFront - 0.02);
+      // Right sealing flange of FP touching last WM panel when closed
+      const fpSealLip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.98, 0.03), MAT.gasket);
+      fpSealLip.position.set(dims.xRail - 0.035, 1.50, dims.zArcF);
+      fpGroup.add(fpFront, fpSealLip);
+
+      tagPart(fpGroup, {
+        code: 'FP',
+        name: 'قطعه ثابت جلو (پنل L شکل منحنی گوشه جلو-راست)',
+        weight: '28 kg',
+        dim: 'قوس گوشه + 0.39 m از وجه جلو × 3.00 m',
+        stage: 'مرحله ۸ — نصب FP و آب‌بندی'
+      });
+      s8.add(fpGroup);
+
+      // Electric Gearbox Drive + Chain/Belt + Emergency Manual Crank + Pinch Guard
+      const driveGroup = new THREE.Group();
+      driveGroup.position.set(dims.xRail + 0.08, railY + 0.02, dims.zArcF + 0.15);
+      const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.28), MAT.driveBox);
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 14), MAT.fanHousing);
+      motor.rotation.x = Math.PI / 2;
+      motor.position.set(0.02, 0.04, 0.22);
+      const handwheel = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 8, 18), MAT.safetyGuard);
+      handwheel.rotation.y = Math.PI / 2;
+      handwheel.position.set(0.13, 0, -0.05);
+      const pinchGuard = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.44), MAT.safetyGuard);
+      pinchGuard.position.set(-0.04, -0.04, 0.02);
+      pinchGuard.material = new THREE.MeshStandardMaterial({ color: '#facc15', transparent: true, opacity: 0.45 });
+      driveGroup.add(gearbox, motor, handwheel, pinchGuard);
+      tagPart(driveGroup, {
+        code: 'TR',
+        name: 'محرک گیربکس برقی + تسمه/زنجیر + چرخ‌دستی اضطراری و حفاظ',
+        weight: '34 kg (جزو ست TR)',
+        dim: 'توان کشش زنجیره 500–700 kg',
+        stage: 'مرحله ۸ — نصب محرک و تست حرکت'
+      });
+      s8.add(driveGroup);
+
+      // Anti-derailment keeper lip & Mechanical Open/Closed Lock Pins
+      const keeperF = new THREE.Mesh(new THREE.BoxGeometry(dims.xFPStart + dims.xArc, 0.02, 0.07), MAT.railBracket);
+      keeperF.position.set((dims.xFPStart - dims.xArc) / 2, railY - 0.045, dims.zRailFront);
+      const lockClosed = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10), MAT.safetyGuard);
+      lockClosed.position.set(dims.xFPStart - 0.04, railY - 0.06, dims.zRailFront + 0.04);
+      const lockOpen = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10), MAT.safetyGuard);
+      lockOpen.position.set(dims.xRail + 0.04, railY - 0.06, dims.zArcF + dims.parkLen - 0.06);
+      railGroup.add(keeperF, lockClosed, lockOpen);
+
+      // Sealing Frame & Clamping Pressure Bars (J)
+      const jGroup = new THREE.Group();
+      // Top horizontal sealing hoods around all 4 sides (between columns, roof & panels)
+      const hoodF = new THREE.Mesh(new THREE.BoxGeometry(dims.W + 0.44, 0.045, 0.22), MAT.gasket);
+      hoodF.position.set(0, dims.H + 0.01, dims.zCol + 0.12);
+      const hoodB = new THREE.Mesh(new THREE.BoxGeometry(dims.W + 0.44, 0.045, 0.22), MAT.gasket);
+      hoodB.position.set(0, dims.H + 0.01, -dims.zCol - 0.12);
+      const hoodL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, dims.L + 0.20), MAT.gasket);
+      hoodL.position.set(-dims.xCol - 0.12, dims.H + 0.01, 0);
+      const hoodR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, dims.L + 0.20), MAT.gasket);
+      hoodR.position.set(dims.xCol + 0.12, dims.H + 0.01, 0);
+      // Corner vertical sealing frame strips at front opening corners
+      const cornerSealL = new THREE.Mesh(new THREE.BoxGeometry(0.06, dims.H, 0.22), MAT.gasket);
+      cornerSealL.position.set(-dims.xCol - 0.04, dims.H / 2, dims.zCol + 0.11);
+      const cornerSealR = new THREE.Mesh(new THREE.BoxGeometry(0.06, dims.H, 0.22), MAT.gasket);
+      cornerSealR.position.set(dims.xCol + 0.04, dims.H / 2, dims.zCol + 0.11);
+      jGroup.add(hoodF, hoodB, hoodL, hoodR, cornerSealL, cornerSealR);
+
+      // Vertical clamping bars (میله‌های فشاردهنده) on Front & Right & Left
+      const clampPositions = [
+        { x: dims.xFPStart - 0.05, z: dims.zRailFront + 0.04, rot: 0 },
+        { x: -dims.xArc + 0.15, z: dims.zRailFront + 0.04, rot: 0 },
+        { x: dims.xRail + 0.04, z: dims.zArcF - 0.15, rot: Math.PI / 2 }
+      ];
+      for (const cp of clampPositions) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.85, 0.035), MAT.clampBar);
+        bar.position.set(cp.x, 1.50, cp.z);
+        bar.rotation.y = cp.rot;
+        bar.userData.basePos = { x: cp.x, z: cp.z };
+        clampBars.push(bar);
+        jGroup.add(bar);
+      }
+      tagPart(jGroup, {
+        code: 'J',
+        name: 'ست آب‌بندی، قاب درزگیر و میله‌های فشاردهنده',
+        weight: '42 kg',
+        dim: 'گسکت پیوسته + میله‌های فشاردهنده پس از بسته شدن',
+        stage: 'مرحله ۸ — نصب آب‌بندی J و رگلاژ'
+      });
+      s8.add(jGroup);
+
+      // -----------------------------------------------------------------------
+      // LOW-PROFILE LOADING TROLLEY + TIMBER STACK (NOT PART OF KIT)
+      // -----------------------------------------------------------------------
+      trolleyGroup = new THREE.Group();
+      const stackW = 1.50;
+      const stackL = dims.timberLen;
+      const trolleyDeck = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, stackL + 0.12), MAT.trolley);
+      trolleyDeck.position.y = 0.10;
+      trolleyGroup.add(trolleyDeck);
+
+      for (const wx of [-0.60, 0.60]) {
+        for (const wz of [-stackL * 0.38, 0, stackL * 0.38]) {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), MAT.bolt);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(wx, 0.05, wz);
+          trolleyGroup.add(wheel);
+        }
+      }
+
+      // Bearers (زیرسری) + 4 layers of timber with Stickers (لاپه) -> max height ~1.90m, 0.60m air channel on each side!
+      const layers = 4;
+      const layerH = 0.34;
+      const stickerH = 0.04;
+      for (let l = 0; l < layers; l++) {
+        const yBase = 0.16 + l * (layerH + stickerH);
+        // Stickers / Bearers
+        const stickerCount = cap === 6 ? 5 : 8;
+        for (let st = 0; st < stickerCount; st++) {
+          const sz = -stackL / 2 + 0.18 + st * ((stackL - 0.36) / (stickerCount - 1));
+          const sticker = new THREE.Mesh(new THREE.BoxGeometry(stackW, stickerH, 0.05), MAT.stickerWood);
+          sticker.position.set(0, yBase + stickerH / 2, sz);
+          trolleyGroup.add(sticker);
+        }
+        // Timber pack planks
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(stackW, layerH, stackL), MAT.wood);
+        plank.position.set(0, yBase + stickerH + layerH / 2, 0);
+        trolleyGroup.add(plank);
+      }
+
+      tagPart(trolleyGroup, {
+        code: 'بار چوب + ترولی (خارج از کیت)',
+        name: 'بسته الوار با لاپه و زیرسری روی ترولی کم‌ارتفاع',
+        weight: cap === 6 ? '~3,200 kg چوب' : '~6,400 kg چوب',
+        dim: `1.50 × ${stackL.toFixed(2)} m | ارتفاع 1.84m | کانال هوای 0.60m هر طرف`,
+        stage: 'بهره‌برداری — بارگیری از دهانه جلو'
+      });
+      kilnRoot.add(trolleyGroup);
+
+      // Update panel positions & trolley position
+      updateWallPanels();
+      buildAirflowParticles(dims);
+      buildDimensions(dims);
+    }
+
+    // =========================================================================
+    // 7. UPDATE CONTINUOUS RAIL-WALL PANEL POSITIONS & TROLLEY
+    // =========================================================================
+    function updateWallPanels() {
+      const dims = currentDims;
+      const sOffset = state.openRatio * 1.80; // 0 to 1.80m travel!
+
+      // In Assembly step 8, panels are hung one-by-one from the Park Rail mouth and pushed forward!
+      const isStage8Insert = (state.mode === 'assembly' && state.asmStep === 8 && state.asmWmProgress < 0.999);
+      const sLeadStage8 = isStage8Insert
+        ? (dims.totalPathLen - state.asmWmProgress * dims.totalPathLen)
+        : sOffset;
+
+      for (let i = 0; i < wmPanelNodes.length; i++) {
+        const { group } = wmPanelNodes[i];
+        const sA = sLeadStage8 + i * dims.wmPitch;
+        const sB = sLeadStage8 + (i + 1) * dims.wmPitch;
+
+        if (isStage8Insert && sA > dims.totalPathLen - 0.15) {
+          group.visible = false;
+          continue;
+        }
+        group.visible = true;
+
+        const pA = samplePath(dims, sA);
+        const pB = samplePath(dims, sB);
+
+        const midX = (pA.x + pB.x) / 2;
+        const midZ = (pA.z + pB.z) / 2;
+        const dx = pB.x - pA.x;
+        const dz = pB.z - pA.z;
+
+        group.position.set(midX, 0, midZ);
+        // Align panel X-axis (-0.15 -> +0.15) along vector (dx, 0, dz)
+        group.rotation.y = Math.atan2(-dz, dx);
+      }
+
+      // Clamping bars press in when closed (openRatio < 0.02)
+      const isClosed = state.openRatio < 0.02;
+      for (const bar of clampBars) {
+        const bp = bar.userData.basePos;
+        const press = isClosed ? 0 : 0.06;
+        if (Math.abs(bp.x) > dims.xRail) {
+          bar.position.x = bp.x + press;
+        } else {
+          bar.position.z = bp.z + press;
+        }
+      }
+
+      // Update trolley Z position
+      if (trolleyGroup) {
+        trolleyGroup.position.set(0, 0, state.trolleyZ);
+      }
+
+      // Update HUD Telemetry
+      const openW = state.openRatio * 1.80;
+      document.getElementById('opening-width-val').textContent = openW.toFixed(2) + ' m';
+      document.getElementById('open-pct-val').textContent = Math.round(state.openRatio * 100) + '%';
+      document.getElementById('chain-weight-val').textContent = dims.cap === 6 ? '~500 kg' : '~700 kg';
+
+      const wallBadge = document.getElementById('wall-state-badge');
+      const diagClamp = document.getElementById('diag-clamp');
+      const diagLock = document.getElementById('diag-lock');
+      const diagFan = document.getElementById('diag-fan');
+      const diagDrive = document.getElementById('diag-drive');
+
+      if (isClosed) {
+        wallBadge.textContent = 'بسته و آب‌بندی‌شده';
+        wallBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        diagClamp.textContent = 'درگیر و چسبانده';
+        diagClamp.className = 'text-emerald-400 font-medium';
+        diagLock.textContent = 'قفل حالت بسته';
+        diagLock.className = 'text-emerald-400 font-medium';
+        diagFan.textContent = 'مجاز (فن فعال)';
+        diagFan.className = 'text-emerald-400 font-medium';
+      } else if (state.openRatio > 0.98) {
+        wallBadge.textContent = 'باز کامل (روی ریل پارک)';
+        wallBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40';
+        diagClamp.textContent = 'آزاد (رها)';
+        diagClamp.className = 'text-amber-300 font-medium';
+        diagLock.textContent = 'قفل حالت باز';
+        diagLock.className = 'text-amber-300 font-medium';
+        diagFan.textContent = 'قطع خودکار ایمنی!';
+        diagFan.className = 'text-rose-400 font-bold';
+      } else {
+        wallBadge.textContent = 'در حال حرکت روی ریل';
+        wallBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/40';
+        diagClamp.textContent = 'آزاد';
+        diagClamp.className = 'text-slate-300 font-medium';
+        diagLock.textContent = 'باز (در حال حرکت)';
+        diagLock.className = 'text-sky-300 font-medium';
+        diagFan.textContent = 'قطع خودکار ایمنی!';
+        diagFan.className = 'text-rose-400 font-bold';
+      }
+
+      diagDrive.textContent = Math.abs(state.targetOpenRatio - state.openRatio) > 0.005
+        ? 'گیربکس برقی در حال کشش'
+        : 'متوقف / آماده حرکت دستی';
+
+      const toggleBtn = document.getElementById('btn-toggle-wall');
+      toggleBtn.textContent = state.targetOpenRatio > 0.5 ? 'بستن دیوار' : 'باز کردن دیوار';
+
+      updateAlertBanner();
+    }
+
+    // =========================================================================
+    // 8. AIRFLOW LOOP SIMULATION (HOT RED/ORANGE & HUMID BLUE/CYAN)
+    // =========================================================================
+    const airflowParticles = [];
+    function buildAirflowParticles(dims) {
+      disposeGroup(airflowGroup);
+      airflowParticles.length = 0;
+
+      const count = dims.cap === 6 ? 76 : 118;
+      const sphereGeo = new THREE.SphereGeometry(0.032, 8, 8);
+      const arrowGeo = new THREE.ConeGeometry(0.048, 0.13, 8);
+
+      for (let i = 0; i < count; i++) {
+        const isArrow = (i % 3 === 0);
+        const mat = new THREE.MeshBasicMaterial({ color: '#f97316' });
+        const p = new THREE.Mesh(isArrow ? arrowGeo : sphereGeo, mat);
+        const zBand = -dims.L * 0.42 + ((i % 7) / 6) * (dims.L * 0.84);
+        const tInit = (i / count);
+        airflowGroup.add(p);
+        airflowParticles.push({ mesh: p, mat, t: tInit, z: zBand, isArrow });
+      }
+      airflowGroup.visible = state.airflowOn && state.mode !== 'exploded' && state.mode !== 'packing';
+    }
+
+    function updateAirflow(dt) {
+      const dims = currentDims;
+      const isWallOpen = state.openRatio > 0.02;
+      const fansAllowed = !isWallOpen && (state.mode === 'operation' || (state.mode === 'assembly' && state.asmStep >= 4));
+
+      // Spin fans when closed
+      if (fansAllowed) {
+        for (const rotor of fanRotors) {
+          rotor.rotation.x += dt * 14.0;
+        }
+      }
+
+      if (!state.airflowOn || isWallOpen || state.mode === 'exploded' || state.mode === 'packing') {
+        airflowGroup.visible = state.airflowOn && !isWallOpen && state.mode !== 'exploded' && state.mode !== 'packing';
+        return;
+      }
+      airflowGroup.visible = true;
+
+      for (const item of airflowParticles) {
+        item.t = (item.t + dt * 0.22) % 1;
+        const t = item.t;
+        let x = 0, y = 2.60, rotZ = 0;
+
+        if (t < 0.20) {
+          // Fan -> Heating Coil -> Right drop (+X)
+          const u = t / 0.20;
+          x = -0.35 + u * 1.40;
+          y = 2.60;
+          rotZ = -Math.PI / 2;
+          item.mat.color.setHex(u < 0.4 ? 0xfbbf24 : 0xef4444);
+        } else if (t < 0.40) {
+          // Down Right 0.60m side channel (-Y)
+          const u = (t - 0.20) / 0.20;
+          x = 1.05;
+          y = 2.60 - u * 1.60;
+          rotZ = Math.PI;
+          item.mat.color.setHex(0xf97316);
+        } else if (t < 0.68) {
+          // Horizontally through timber stickers (-X)
+          const u = (t - 0.40) / 0.28;
+          x = 1.05 - u * 2.10;
+          y = 0.70 + Math.abs(item.z % 1.0) * 0.45 + 0.35;
+          rotZ = Math.PI / 2;
+          item.mat.color.lerpColors(new THREE.Color('#f97316'), new THREE.Color('#06b6d4'), u);
+        } else if (t < 0.88) {
+          // Up Left 0.60m side channel (+Y)
+          const u = (t - 0.68) / 0.20;
+          x = -1.05;
+          y = 1.00 + u * 1.60;
+          rotZ = 0;
+          item.mat.color.setHex(0x22d3ee);
+        } else {
+          // Return over false ceiling to fan (+X)
+          const u = (t - 0.88) / 0.12;
+          x = -1.05 + u * 0.70;
+          y = 2.60;
+          rotZ = -Math.PI / 2;
+          item.mat.color.setHex(0x38bdf8);
+        }
+        item.mesh.position.set(x, y, item.z);
+        if (item.isArrow) item.mesh.rotation.z = rotZ;
+      }
+    }
+
+    // =========================================================================
+    // 9. DIMENSION LINES (TOGGLEABLE)
+    // =========================================================================
+    function buildDimensions(dims) {
+      disposeGroup(dimsGroup);
+      dimAnchorPoints = [];
+
+      function addDimLine(p1, p2, labelText, color = '#38bdf8') {
+        const pts = [new THREE.Vector3(p1.x, p1.y, p1.z), new THREE.Vector3(p2.x, p2.y, p2.z)];
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+        dimsGroup.add(line);
+
+        // End ticks
+        for (const pt of pts) {
+          const tick = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), new THREE.MeshBasicMaterial({ color }));
+          tick.position.copy(pt);
+          dimsGroup.add(tick);
+        }
+
+        dimAnchorPoints.push({
+          pos: new THREE.Vector3((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, (p1.z + p2.z) / 2),
+          text: labelText,
+          color,
+          isDynamicOpening: labelText === 'OPENING_DYNAMIC'
+        });
+      }
+
+      // Length
+      addDimLine({ x: -dims.xRail - 0.55, y: 0.08, z: -dims.zCol }, { x: -dims.xRail - 0.55, y: 0.08, z: dims.zCol }, `طول سازه: ${dims.L.toFixed(2)}m`);
+      // Width
+      addDimLine({ x: -dims.xCol, y: 0.08, z: -dims.zRailBack - 0.65 }, { x: dims.xCol, y: 0.08, z: -dims.zRailBack - 0.65 }, `عرض داخلی: ${dims.W.toFixed(2)}m`);
+      // Height
+      addDimLine({ x: -dims.xRail - 0.55, y: 0, z: -dims.zCol }, { x: -dims.xRail - 0.55, y: dims.H, z: -dims.zCol }, `ارتفاع دیوار: 3.00m`);
+      // Column Pitch
+      addDimLine({ x: -dims.xRail - 0.25, y: 1.5, z: -dims.zCol }, { x: -dims.xRail - 0.25, y: 1.5, z: -dims.zCol + dims.pitch }, `گام ستون: 1.35m`, '#a855f7');
+      // Park Rail Protrusion
+      addDimLine({ x: dims.xRail + 0.35, y: 0.08, z: dims.zArcF }, { x: dims.xRail + 0.35, y: 0.08, z: dims.zArcF + dims.parkLen }, `ریل پارک: 1.90m`, '#fbbf24');
+      // Dynamic Opening Width on front face
+      addDimLine({ x: -0.985, y: 0.14, z: dims.zRailFront + 0.35 }, { x: 0.815, y: 0.14, z: dims.zRailFront + 0.35 }, 'OPENING_DYNAMIC', '#34d399');
+    }
+
+    // =========================================================================
+    // 10. EXPLODED CONNECTION VIEWS (STRUCTURAL NODE & RAIL NODE)
+    // =========================================================================
+    let explodedParts = [];
+    function buildExplodedView() {
+      disposeGroup(explodedRoot);
+      explodedParts = [];
+      explodedLabels = [];
+
+      const centerY = 1.6;
+      if (state.explodeType === 'struct') {
+        // گره سازه: ستون C + تیر B + تیر قوی BF + بال X + بادبند + پیچ و واشر یک‌سایز
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), MAT.column);
+        col.position.set(0, centerY - 0.5, 0);
+        explodedRoot.add(col);
+        explodedParts.push({ obj: col, base: col.position.clone(), dir: new THREE.Vector3(0, -0.7, 0), label: 'ستون سازه (C)' });
+
+        const beamB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.9), MAT.beam);
+        beamB.position.set(0, centerY + 0.25, -0.55);
+        explodedRoot.add(beamB);
+        explodedParts.push({ obj: beamB, base: beamB.position.clone(), dir: new THREE.Vector3(0, 0.4, -0.9), label: 'تیر دور (B)' });
+
+        const beamBF = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.14), MAT.beamFront);
+        beamBF.position.set(-0.55, centerY + 0.28, 0);
+        explodedRoot.add(beamBF);
+        explodedParts.push({ obj: beamBF, base: beamBF.position.clone(), dir: new THREE.Vector3(-0.9, 0.4, 0), label: 'تیر قوی جلو (BF)' });
+
+        const wShape = new THREE.Shape();
+        wShape.moveTo(0, 0); wShape.lineTo(-0.5, 0); wShape.lineTo(0, -0.5); wShape.closePath();
+        const wingX = new THREE.Mesh(new THREE.ExtrudeGeometry(wShape, { depth: 0.03, bevelEnabled: false }), MAT.wingX);
+        wingX.position.set(-0.12, centerY + 0.12, -0.015);
+        explodedRoot.add(wingX);
+        explodedParts.push({ obj: wingX, base: wingX.position.clone(), dir: new THREE.Vector3(-0.6, -0.4, 0.4), label: 'بال پروانه (X)' });
+
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.85, 0.07), MAT.bracing);
+        brace.position.set(0.12, centerY - 0.35, -0.35);
+        brace.rotation.x = 0.7;
+        explodedRoot.add(brace);
+        explodedParts.push({ obj: brace, base: brace.position.clone(), dir: new THREE.Vector3(0.7, -0.3, -0.6), label: 'تسمه بادبند ضربدری' });
+
+        // Single-size bolts & washers
+        const boltGroup = new THREE.Group();
+        boltGroup.position.set(0.25, centerY + 0.25, 0.25);
+        for (let i = 0; i < 4; i++) {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), MAT.bolt);
+          b.rotation.z = Math.PI / 2;
+          b.position.y = (i - 1.5) * 0.08;
+          const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.01, 12), MAT.safetyGuard);
+          washer.rotation.z = Math.PI / 2;
+          washer.position.set(0.03, (i - 1.5) * 0.08, 0);
+          boltGroup.add(b, washer);
+        }
+        explodedRoot.add(boltGroup);
+        explodedParts.push({ obj: boltGroup, base: boltGroup.position.clone(), dir: new THREE.Vector3(0.8, 0.6, 0.8), label: 'پیچ و واشر یک‌سایز M16' });
+
+        document.getElementById('exp-desc-box').innerHTML = `
+          <strong class="text-amber-300 block">اتصال گره سازه (کدهای C, B, BF, X):</strong>
+          تمام پیچ‌های سازه یک‌سایز (M16) طراحی شده‌اند تا با یک آچار در کارگاه بسته شوند. بال پروانه X استحکام پیچشی دهانه جلو را بدون ستون میانی تامین می‌کند و بادبند ضربدری پشت مسیر پنل‌ها بسته می‌شود.`;
+      } else {
+        // گره ریلی: براکت + ریل منحنی + غلتک + دو پنل WM + مفصل قلاب‌شونده + گسکت + راهنمای پایین + میله فشاردهنده
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.10), MAT.railBracket);
+        bracket.position.set(-0.22, centerY + 1.05, 0);
+        explodedRoot.add(bracket);
+        explodedParts.push({ obj: bracket, base: bracket.position.clone(), dir: new THREE.Vector3(-0.8, 0.6, 0), label: 'براکت بیرون‌زده (0.25m)' });
+
+        const railSeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 1.1), MAT.rail);
+        railSeg.position.set(0, centerY + 0.92, 0);
+        explodedRoot.add(railSeg);
+        explodedParts.push({ obj: railSeg, base: railSeg.position.clone(), dir: new THREE.Vector3(0, 0.8, 0), label: 'ریل منحنی (TR)' });
+
+        const roller = new THREE.Group();
+        roller.position.set(0, centerY + 0.78, 0);
+        const rc = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.08), MAT.railBracket);
+        const rw = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12), MAT.bolt);
+        rw.rotation.z = Math.PI / 2;
+        rw.position.y = 0.05;
+        roller.add(rc, rw);
+        explodedRoot.add(roller);
+        explodedParts.push({ obj: roller, base: roller.position.clone(), dir: new THREE.Vector3(0.4, 0.45, 0), label: 'غلتک آویز پنل' });
+
+        const wm1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.45), MAT.wmSkin);
+        wm1.position.set(0, centerY, -0.26);
+        explodedRoot.add(wm1);
+        explodedParts.push({ obj: wm1, base: wm1.position.clone(), dir: new THREE.Vector3(0, 0, -0.75), label: 'پنل عایق WM #1' });
+
+        const wm2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.45), MAT.wmSkin);
+        wm2.position.set(0, centerY, 0.26);
+        explodedRoot.add(wm2);
+        explodedParts.push({ obj: wm2, base: wm2.position.clone(), dir: new THREE.Vector3(0, 0, 0.75), label: 'پنل عایق WM #2' });
+
+        const hingeGasket = new THREE.Group();
+        hingeGasket.position.set(0.03, centerY, 0);
+        const hg = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.28, 0.03), MAT.gasket);
+        const hk = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.26, 0.02), MAT.wmAccent);
+        hk.position.x = -0.02;
+        hingeGasket.add(hg, hk);
+        explodedRoot.add(hingeGasket);
+        explodedParts.push({ obj: hingeGasket, base: hingeGasket.position.clone(), dir: new THREE.Vector3(0.85, 0, 0), label: 'مفصل قلاب‌شونده + گسکت' });
+
+        const gd = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 1.0), MAT.gasket);
+        gd.position.set(0, centerY - 0.85, 0);
+        explodedRoot.add(gd);
+        explodedParts.push({ obj: gd, base: gd.position.clone(), dir: new THREE.Vector3(0, -0.75, 0), label: 'راهنمای پایین هم‌سطح کف (GD)' });
+
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.25, 0.05), MAT.clampBar);
+        clamp.position.set(0.18, centerY, 0);
+        explodedRoot.add(clamp);
+        explodedParts.push({ obj: clamp, base: clamp.position.clone(), dir: new THREE.Vector3(0.95, -0.2, 0.35), label: 'میله فشاردهنده آب‌بندی (J)' });
+
+        document.getElementById('exp-desc-box').innerHTML = `
+          <strong class="text-amber-300 block">اتصال گره ریلی (کدهای TR, WM, GD, J):</strong>
+          هر پنل WM با عرض 0.30m و ضخامت 40mm روی غلتک آویزان است و با پروفیل قلاب‌شونده و گسکت به پنل مجاور متصل می‌شود تا بدون گیر کردن از قوس‌های R400 عبور کند. پس از بسته شدن، میله‌های فشاردهنده J پنل‌ها را به گسکت‌ها می‌چسبانند.`;
+      }
+      updateExplosionFactor();
+    }
+
+    function updateExplosionFactor() {
+      const f = state.explodeFactor;
+      explodedLabels = [];
+      for (const p of explodedParts) {
+        p.obj.position.copy(p.base).addScaledVector(p.dir, f);
+        explodedLabels.push({ pos: p.obj.position.clone(), text: p.label });
+      }
+    }
+
+    // =========================================================================
+    // 11. 6-METER FLATBED TRUCK PACKING & OVERHANG CHECK
+    // =========================================================================
+    function buildPackingView() {
+      disposeGroup(packingRoot);
+      truckLabels = [];
+
+      const cap = state.capacity;
+      const truckLen = 6.00;
+      const truckW = 2.35;
+      const deckY = 0.95;
+
+      // Truck Cab + 6.00m Flatbed (کفی کامیونت ۶ متری)
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.8, 1.85), new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.5 }));
+      cab.position.set(0, 1.25, -truckLen / 2 - 1.05);
+      packingRoot.add(cab);
+
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(truckW, 0.14, truckLen), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.7, metalness: 0.4 }));
+      deck.position.set(0, deckY - 0.07, 0);
+      packingRoot.add(deck);
+
+      // Flatbed red limit outline at z = +3.00m (rear edge of 6.0m deck)
+      const rearLine = new THREE.Mesh(new THREE.BoxGeometry(truckW + 0.1, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+      rearLine.position.set(0, deckY + 0.02, truckLen / 2);
+      packingRoot.add(rearLine);
+
+      // Wheels
+      for (const wx of [-1.05, 1.05]) {
+        for (const wz of [-3.9, 1.4, 2.3]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 16), MAT.gasket);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(wx, 0.42, wz);
+          packingRoot.add(wh);
+        }
+      }
+
+      // Packages with stage labels
+      // Long pieces (beams/rails/rain sheets) are split into connectable splice segments <= 3.90m!
+      // Unless user activates unsplit test on 12m3 (6.75m > 6.00m) to trigger real overhang warning!
+      const isUnsplit12 = state.unsplitTruckTest && cap === 12;
+      const beamLen = isUnsplit12 ? 6.75 : 3.45; // split with splice plates into <=3.45m!
+
+      const packs = [
+        // Column bundles (max 5 per bundle): 2 (6m3) / 3 (12m3)
+        ...Array.from({ length: cap === 6 ? 2 : 3 }, (_, i) => ({
+          w: 0.55, h: 0.26, l: 3.05, x: -0.75 + i * 0.62, y: deckY + 0.13, z: -1.35,
+          color: '#38bdf8', label: `دسته ستون #${i + 1} (مرحله ۱)`
+        })),
+        // WM & FP Pallets with foam: 2 (6m3) / 3 (12m3)
+        ...Array.from({ length: cap === 6 ? 2 : 3 }, (_, i) => ({
+          w: 0.68, h: 0.62, l: 3.05, x: -0.70 + i * 0.72, y: deckY + 0.58, z: -1.35,
+          color: '#f59e0b', label: `پالت فوم WM+FP #${i + 1} (مرحله ۸)`
+        })),
+        // Beam bundle (B + BF, spliced if 12m3)
+        {
+          w: 0.62, h: 0.34, l: beamLen, x: -0.68, y: deckY + 0.17,
+          z: isUnsplit12 ? 0.65 : 1.15, // if 6.75m, rear edge protrudes to z = +4.025 (+1.025m overhang!)
+          color: '#a855f7', label: isUnsplit12 ? 'تیر یک‌تکه 6.75m (بیرون‌زدگی!)' : 'بسته تیرها با پلاک اتصال (مرحله ۲)'
+        },
+        // Roof Pallets (R, T, S): 1 (6m3) / 2 (12m3)
+        ...Array.from({ length: cap === 6 ? 1 : 2 }, (_, i) => ({
+          w: 0.75, h: 0.45, l: 2.80, x: 0.55, y: deckY + 0.23 + i * 0.48, z: 1.45,
+          color: '#10b981', label: `پالت سقف R/T/S #${i + 1} (مرحله ۵ و ۶)`
+        })),
+        // Crate of TR, arcs, GD, J, X
+        {
+          w: 0.90, h: 0.46, l: 2.10, x: -0.58, y: deckY + 0.58, z: 1.80,
+          color: '#ec4899', label: 'صندوق ریل/قوس/GD/J/X (مرحله ۳ و ۷)'
+        },
+        // Hardware, Rollers & Drive Box
+        {
+          w: 0.65, h: 0.42, l: 0.90, x: 0.58, y: deckY + 0.21, z: -2.45,
+          color: '#eab308', label: 'جعبه یراق، غلتک و محرک (مرحله ۷ و ۸)'
+        }
+      ];
+
+      let maxZ = -Infinity;
+      for (const pk of packs) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(pk.w, pk.h, pk.l),
+          new THREE.MeshStandardMaterial({ color: pk.color, roughness: 0.5, metalness: 0.2, transparent: true, opacity: 0.88 })
+        );
+        mesh.position.set(pk.x, pk.y, pk.z);
+        mesh.castShadow = true;
+        packingRoot.add(mesh);
+        maxZ = Math.max(maxZ, pk.z + pk.l / 2);
+
+        truckLabels.push({ pos: new THREE.Vector3(pk.x, pk.y + pk.h / 2 + 0.1, pk.z), text: pk.label, color: pk.color });
+      }
+
+      const overhang = Math.max(0, maxZ - truckLen / 2);
+      const statusBox = document.getElementById('overhang-status');
+      if (overhang > 0.01) {
+        statusBox.className = 'rounded-lg p-2.5 border text-[11px] leading-relaxed bg-rose-950/60 border-rose-500/60 text-rose-200 warning-pulse';
+        statusBox.innerHTML = `⚠️ <strong>هشدار بیرون‌زدگی از کفی ۶ متری:</strong> بار به اندازه <span class="font-mono font-bold text-white">${overhang.toFixed(2)} m</span> از لبه عقب کامیونت بیرون زده است! باید به قطعات قابل اتصال تقسیم شود.`;
+      } else {
+        statusBox.className = 'rounded-lg p-2.5 border text-[11px] leading-relaxed bg-emerald-950/50 border-emerald-500/40 text-emerald-200';
+        statusBox.innerHTML = `✅ <strong>کنترل ابعاد کفی ۶ متری:</strong> تمام قطعات بلند به تکه‌های قابل اتصال (حداکثر 3.45m) تقسیم شده‌اند و هیچ بیرون‌زدگی از کفی وجود ندارد.`;
+      }
+
+      document.getElementById('pack-total-badge').textContent = cap === 6 ? '۸ بسته' : '۱۱ بسته';
+    }
+
+    // =========================================================================
+    // 12. CAMERA PRESETS & SMOOTH TRANSITIONS
+    // =========================================================================
+    let camAnim = null;
+    function setCameraPreset(preset) {
+      const dims = currentDims;
+      let pos, target = new THREE.Vector3(0, 1.5, 0);
+
+      if (state.mode === 'exploded') {
+        pos = new THREE.Vector3(2.4, 2.5, 2.8);
+        target = new THREE.Vector3(0, 1.6, 0);
+      } else if (state.mode === 'packing') {
+        pos = new THREE.Vector3(6.8, 4.2, 6.2);
+        target = new THREE.Vector3(0, 1.3, 0);
+      } else {
+        switch (preset) {
+          case 'iso':
+            pos = new THREE.Vector3(dims.cap === 6 ? 6.4 : 8.2, 4.9, dims.cap === 6 ? 7.8 : 9.8);
+            break;
+          case 'front':
+            pos = new THREE.Vector3(0, 2.1, dims.zCol + 6.8);
+            break;
+          case 'side':
+            pos = new THREE.Vector3(dims.xRail + 7.2, 2.2, 0.5);
+            break;
+          case 'top':
+            pos = new THREE.Vector3(0, dims.cap === 6 ? 10.5 : 13.5, 0.01);
+            break;
+          case 'inside':
+            pos = new THREE.Vector3(0, 1.65, dims.zCol - 0.35);
+            target = new THREE.Vector3(0, 1.85, -dims.zCol + 0.5);
+            break;
+          case 'free':
+            camAnim = null;
+            return;
+        }
+      }
+      camAnim = { pos, target, t: 0 };
+
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        const active = b.dataset.cam === preset;
+        b.className = active
+          ? 'cam-btn py-1.5 px-2 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/40 font-semibold cursor-pointer'
+          : 'cam-btn py-1.5 px-2 rounded-lg bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/80 cursor-pointer';
+      });
+    }
+
+    // =========================================================================
+    // 13. MODE & UI SYNCHRONIZATION
+    // =========================================================================
+    function applyVisibilityByMode() {
+      kilnRoot.visible = (state.mode === 'operation' || state.mode === 'assembly');
+      explodedRoot.visible = (state.mode === 'exploded');
+      packingRoot.visible = (state.mode === 'packing');
+      dimsGroup.visible = state.dimsOn && kilnRoot.visible;
+
+      if (state.mode === 'assembly') {
+        for (let i = 0; i <= 8; i++) {
+          stageGroups[i].visible = (i <= state.asmStep);
+        }
+        if (trolleyGroup) trolleyGroup.visible = (state.asmStep === 8);
+      } else {
+        for (let i = 0; i <= 8; i++) {
+          stageGroups[i].visible = true;
+        }
+        if (trolleyGroup) trolleyGroup.visible = true;
+      }
+
+      // Section cut planes
+      const planes = state.sectionCut ? sectionPlanes : [];
+      for (const m of cuttableMaterials) {
+        m.clippingPlanes = planes;
+        m.needsUpdate = true;
+      }
+
+      updateAlertBanner();
+    }
+
+    function updateAlertBanner() {
+      const banner = document.getElementById('alert-banner');
+      const txt = document.getElementById('alert-text');
+      if (state.mode === 'operation' && state.openRatio > 0.02) {
+        banner.classList.remove('hidden');
+        txt.textContent = 'دیوار باز است — قطع خودکار فن‌ها و جریان هوا فعال شد';
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderTables() {
+      const bomBody = document.getElementById('bom-tbody');
+      bomBody.innerHTML = '';
+      let totalW = 0;
+      for (const row of BOM_DATA) {
+        const qty = state.capacity === 6 ? row.q6 : row.q12;
+        totalW += qty * row.unitW;
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/50 transition';
+        tr.innerHTML = `
+          <td class="py-1.5 px-1.5 font-mono font-bold text-amber-300">${row.code}</td>
+          <td class="py-1.5 px-1.5 text-slate-200">${row.name}</td>
+          <td class="py-1.5 px-1 text-center font-mono ${state.capacity === 6 ? 'text-sky-300 font-bold' : 'text-slate-500'}">${row.q6}</td>
+          <td class="py-1.5 px-1 text-center font-mono ${state.capacity === 12 ? 'text-sky-300 font-bold' : 'text-slate-500'}">${row.q12}</td>
+        `;
+        bomBody.appendChild(tr);
+      }
+      document.getElementById('bom-cap-tag').textContent = state.capacity === 6 ? '۶ م³' : '۱۲ م³';
+      document.getElementById('bom-total-weight').textContent = `~${Math.round(totalW).toLocaleString()} kg`;
+
+      // Packing table
+      const packBody = document.getElementById('packing-tbody');
+      packBody.innerHTML = '';
+      for (const pk of PACKING_DATA) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 px-2 text-slate-200 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${pk.color}"></span>
+            <span>${pk.name}</span>
+          </td>
+          <td class="py-1.5 px-1.5 text-center font-mono ${state.capacity === 6 ? 'text-sky-300 font-bold' : 'text-slate-500'}">${pk.q6}</td>
+          <td class="py-1.5 px-1.5 text-center font-mono ${state.capacity === 12 ? 'text-sky-300 font-bold' : 'text-slate-500'}">${pk.q12}</td>
+          <td class="py-1.5 px-2 text-slate-400">${pk.stage}</td>
+        `;
+        packBody.appendChild(tr);
+      }
+
+      document.getElementById('foot-len').textContent = state.capacity === 6 ? '4.05m (۳ دهانه)' : '6.75m (۵ دهانه)';
+    }
+
+    function updateAssemblyHUD() {
+      const info = ASSEMBLY_STEPS[state.asmStep];
+      document.getElementById('asm-step-badge').textContent = `مرحله ${state.asmStep} / 8`;
+      document.getElementById('slider-asm').value = state.asmStep;
+      document.getElementById('asm-title').textContent = info.title;
+      document.getElementById('asm-desc').textContent = info.desc;
+      document.getElementById('asm-parts').textContent = info.parts;
+      document.getElementById('asm-tools').textContent = info.tools;
+      document.getElementById('asm-color-swatch').style.background = info.color;
+
+      const s8Box = document.getElementById('asm-stage8-box');
+      if (state.asmStep === 8) {
+        s8Box.classList.remove('hidden');
+        const cnt = Math.round(state.asmWmProgress * currentDims.wmCount);
+        document.getElementById('asm-wm-count').textContent = `${cnt} / ${currentDims.wmCount}`;
+      } else {
+        s8Box.classList.add('hidden');
+      }
+      updateWallPanels();
+      applyVisibilityByMode();
+    }
+
+    function switchMode(newMode) {
+      state.mode = newMode;
+      state.asmAutoPlay = false;
+      document.getElementById('btn-asm-play').textContent = 'پخش خودکار';
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === newMode;
+        btn.className = active
+          ? 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/50 cursor-pointer transition'
+          : 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent cursor-pointer transition';
+      });
+
+      ['operation', 'assembly', 'exploded', 'packing'].forEach(m => {
+        document.getElementById(`panel-${m}`).classList.toggle('hidden', m !== newMode);
+      });
+
+      if (newMode === 'exploded') {
+        buildExplodedView();
+        setCameraPreset('iso');
+      } else if (newMode === 'packing') {
+        buildPackingView();
+        setCameraPreset('iso');
+      } else if (newMode === 'assembly') {
+        updateAssemblyHUD();
+        setCameraPreset('iso');
+      } else {
+        updateWallPanels();
+        setCameraPreset('iso');
+      }
+      applyVisibilityByMode();
+    }
+
+    function switchCapacity(cap) {
+      state.capacity = cap;
+      document.getElementById('btn-cap-6').className = cap === 6
+        ? 'cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950 shadow'
+        : 'cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800';
+      document.getElementById('btn-cap-12').className = cap === 12
+        ? 'cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950 shadow'
+        : 'cap-btn px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800';
+
+      state.trolleyZ = cap === 6 ? 4.2 : 6.9;
+      buildKiln(cap);
+      renderTables();
+      if (state.mode === 'packing') buildPackingView();
+      if (state.mode === 'assembly') updateAssemblyHUD();
+      applyVisibilityByMode();
+    }
+
+    // =========================================================================
+    // 14. RAYCASTING PART INSPECTOR
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(kilnRoot.children, true);
+      const hit = hits.find(h => h.object.visible && h.object.userData.partInfo);
+      if (hit) {
+        const info = hit.object.userData.partInfo;
+        document.getElementById('insp-code').textContent = info.code;
+        document.getElementById('insp-content').innerHTML = `
+          <div class="font-bold text-slate-100">${info.name}</div>
+          <div class="flex justify-between pt-1"><span class="text-slate-400">وزن فرضی:</span><span class="font-mono text-amber-300">${info.weight}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">ابعاد:</span><span class="font-mono text-sky-300">${info.dim}</span></div>
+          <div class="pt-1 border-t border-slate-800 text-emerald-300">${info.stage}</div>
+        `;
+      }
+    });
+
+    // =========================================================================
+    // 15. PROJECTED 3D HTML LABELS OVERLAY
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const tmpV = new THREE.Vector3();
+
+    function projectToScreen(vec3) {
+      tmpV.copy(vec3).project(camera);
+      if (tmpV.z > 1) return null;
+      return {
+        x: (tmpV.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight
+      };
+    }
+
+    function updateProjectedLabels() {
+      let html = '';
+      if (state.mode === 'exploded') {
+        for (const lbl of explodedLabels) {
+          const scr = projectToScreen(lbl.pos);
+          if (!scr) continue;
+          html += `<div class="label-3d px-2 py-0.5 rounded-md bg-slate-900/90 border border-sky-400/50 text-[11px] font-semibold text-sky-200 shadow" style="left:${scr.x}px;top:${scr.y}px">${lbl.text}</div>`;
+        }
+      } else if (state.mode === 'packing') {
+        for (const lbl of truckLabels) {
+          const scr = projectToScreen(lbl.pos);
+          if (!scr) continue;
+          html += `<div class="label-3d px-2 py-0.5 rounded-md bg-slate-950/90 border text-[10px] font-bold text-white shadow" style="left:${scr.x}px;top:${scr.y}px;border-color:${lbl.color}">${lbl.text}</div>`;
+        }
+      } else if (state.dimsOn && kilnRoot.visible) {
+        const dims = currentDims;
+        for (const d of dimAnchorPoints) {
+          let label = d.text;
+          let pos = d.pos;
+          if (d.isDynamicOpening) {
+            const w = state.openRatio * 1.80;
+            if (w < 0.05) continue;
+            label = `عرض ورودی: ${w.toFixed(2)}m`;
+            pos = new THREE.Vector3(dims.xFPStart - w / 2, 0.16, dims.zRailFront + 0.35);
+          }
+          const scr = projectToScreen(pos);
+          if (!scr) continue;
+          html += `<div class="label-3d px-2 py-0.5 rounded bg-slate-950/85 border border-slate-700 text-[10px] font-mono font-bold shadow" style="left:${scr.x}px;top:${scr.y}px;color:${d.color}">${label}</div>`;
+        }
+      }
+      labelsLayer.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 16. UI EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('btn-cap-6').addEventListener('click', () => switchCapacity(6));
+    document.getElementById('btn-cap-12').addEventListener('click', () => switchCapacity(12));
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    document.getElementById('btn-section').addEventListener('click', (e) => {
+      state.sectionCut = !state.sectionCut;
+      e.currentTarget.classList.toggle('bg-sky-500/25', state.sectionCut);
+      e.currentTarget.classList.toggle('text-sky-300', state.sectionCut);
+      e.currentTarget.classList.toggle('border-sky-400/50', state.sectionCut);
+      applyVisibilityByMode();
+    });
+
+    document.getElementById('btn-airflow').addEventListener('click', (e) => {
+      state.airflowOn = !state.airflowOn;
+      e.currentTarget.classList.toggle('bg-amber-500/25', state.airflowOn);
+      e.currentTarget.classList.toggle('text-amber-300', state.airflowOn);
+      e.currentTarget.classList.toggle('border-amber-400/50', state.airflowOn);
+    });
+
+    document.getElementById('btn-dims').addEventListener('click', (e) => {
+      state.dimsOn = !state.dimsOn;
+      e.currentTarget.classList.toggle('bg-sky-500/15', state.dimsOn);
+      e.currentTarget.classList.toggle('text-sky-300', state.dimsOn);
+      applyVisibilityByMode();
+    });
+
+    document.getElementById('slider-wall').addEventListener('input', (e) => {
+      state.loadingDemoPhase = 0;
+      const val = parseFloat(e.target.value) / 100;
+      state.openRatio = val;
+      state.targetOpenRatio = val;
+      updateWallPanels();
+    });
+
+    document.getElementById('btn-toggle-wall').addEventListener('click', () => {
+      state.loadingDemoPhase = 0;
+      state.targetOpenRatio = state.targetOpenRatio > 0.5 ? 0 : 1;
+    });
+
+    document.getElementById('btn-loading-demo').addEventListener('click', () => {
+      if (state.mode !== 'operation') switchMode('operation');
+      state.trolleyZ = currentDims.zCol + (currentDims.timberLen / 2) + 1.25;
+      state.loadingDemoPhase = 1; // 1: open wall -> 2: trolley enters -> 3: close wall
+      state.targetOpenRatio = 1;
+      updateWallPanels();
+    });
+
+    // Assembly controls
+    document.getElementById('slider-asm').addEventListener('input', (e) => {
+      state.asmStep = parseInt(e.target.value, 10);
+      updateAssemblyHUD();
+    });
+    document.getElementById('btn-asm-prev').addEventListener('click', () => {
+      state.asmStep = Math.max(0, state.asmStep - 1);
+      updateAssemblyHUD();
+    });
+    document.getElementById('btn-asm-next').addEventListener('click', () => {
+      state.asmStep = Math.min(8, state.asmStep + 1);
+      updateAssemblyHUD();
+    });
+    document.getElementById('btn-asm-play').addEventListener('click', (e) => {
+      state.asmAutoPlay = !state.asmAutoPlay;
+      if (state.asmAutoPlay && state.asmStep === 8) state.asmStep = 0;
+      state.asmTimer = 0;
+      e.currentTarget.textContent = state.asmAutoPlay ? 'توقف پخش' : 'پخش خودکار';
+      updateAssemblyHUD();
+    });
+    document.getElementById('slider-asm-wm').addEventListener('input', (e) => {
+      state.asmWmProgress = parseFloat(e.target.value) / 100;
+      updateAssemblyHUD();
+    });
+
+    // Exploded controls
+    document.getElementById('btn-exp-struct').addEventListener('click', () => {
+      state.explodeType = 'struct';
+      document.getElementById('btn-exp-struct').className = 'exp-tab py-2 px-2 rounded-lg bg-sky-500 text-slate-950 font-bold cursor-pointer';
+      document.getElementById('btn-exp-rail').className = 'exp-tab py-2 px-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
+      buildExplodedView();
+    });
+    document.getElementById('btn-exp-rail').addEventListener('click', () => {
+      state.explodeType = 'rail';
+      document.getElementById('btn-exp-rail').className = 'exp-tab py-2 px-2 rounded-lg bg-sky-500 text-slate-950 font-bold cursor-pointer';
+      document.getElementById('btn-exp-struct').className = 'exp-tab py-2 px-2 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer';
+      buildExplodedView();
+    });
+    document.getElementById('slider-explode').addEventListener('input', (e) => {
+      state.explodeFactor = parseFloat(e.target.value) / 100;
+      document.getElementById('exp-pct-val').textContent = `${e.target.value}%`;
+      updateExplosionFactor();
+    });
+
+    // Packing unsplit test
+    document.getElementById('chk-unsplit-test').addEventListener('change', (e) => {
+      state.unsplitTruckTest = e.target.checked;
+      buildPackingView();
+    });
+
+    // BOM Collapse
+    document.getElementById('btn-toggle-bom').addEventListener('click', () => {
+      state.bomOpen = !state.bomOpen;
+      document.getElementById('bom-body').classList.toggle('hidden', !state.bomOpen);
+      document.getElementById('bom-chevron').textContent = state.bomOpen ? '▼' : '◀';
+    });
+
+    // Window Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 17. ANIMATION LOOP (60 FPS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let frameCount = 0;
+    let fpsAccum = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // FPS counter
+      frameCount++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        const fps = Math.round(frameCount / fpsAccum);
+        document.getElementById('fps-badge').textContent = `${fps} FPS`;
+        frameCount = 0;
+        fpsAccum = 0;
+      }
+
+      // Smooth Wall Animation
+      if (Math.abs(state.targetOpenRatio - state.openRatio) > 0.001) {
+        const step = Math.sign(state.targetOpenRatio - state.openRatio) * dt * 0.65;
+        if (Math.abs(state.targetOpenRatio - state.openRatio) <= Math.abs(step)) {
+          state.openRatio = state.targetOpenRatio;
+        } else {
+          state.openRatio += step;
+        }
+        document.getElementById('slider-wall').value = (state.openRatio * 100).toFixed(1);
+        updateWallPanels();
+      }
+
+      // Loading Demo State Machine
+      if (state.loadingDemoPhase === 1) {
+        if (state.openRatio >= 0.99) state.loadingDemoPhase = 2;
+      } else if (state.loadingDemoPhase === 2) {
+        state.trolleyZ -= dt * 2.2;
+        if (state.trolleyZ <= 0) {
+          state.trolleyZ = 0;
+          state.loadingDemoPhase = 3;
+          state.targetOpenRatio = 0;
+        }
+        updateWallPanels();
+      } else if (state.loadingDemoPhase === 3) {
+        if (state.openRatio <= 0.005) state.loadingDemoPhase = 0;
+      }
+
+      // Assembly Auto-Play
+      if (state.mode === 'assembly' && state.asmAutoPlay) {
+        state.asmTimer += dt;
+        if (state.asmStep === 8 && state.asmWmProgress < 1.0) {
+          state.asmWmProgress = Math.min(1.0, state.asmWmProgress + dt * 0.35);
+          document.getElementById('slider-asm-wm').value = Math.round(state.asmWmProgress * 100);
+          updateAssemblyHUD();
+        } else if (state.asmTimer > 2.2) {
+          state.asmTimer = 0;
+          if (state.asmStep < 8) {
+            state.asmStep++;
+            if (state.asmStep === 8) state.asmWmProgress = 0.05;
+            updateAssemblyHUD();
+          } else {
+            state.asmAutoPlay = false;
+            document.getElementById('btn-asm-play').textContent = 'پخش خودکار';
+          }
+        }
+      }
+
+      // Camera smooth tween
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 2.8);
+        const ease = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerp(camAnim.pos, ease * 0.18 + 0.04);
+        controls.target.lerp(camAnim.target, ease * 0.18 + 0.04);
+        if (camAnim.t >= 1 && camera.position.distanceTo(camAnim.pos) < 0.05) {
+          camAnim = null;
+        }
+      }
+
+      updateAirflow(dt);
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // =========================================================================
+    // 18. BOOTSTRAP INITIAL SCENE
+    // =========================================================================
+    state.trolleyZ = 0; // start with timber loaded inside kiln
+    buildKiln(6);
+    renderTables();
+    applyVisibilityByMode();
+    animate();
+  </script>
+</body>
+</html>
